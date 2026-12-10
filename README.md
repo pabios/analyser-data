@@ -96,7 +96,10 @@ python main.py
      graphes (1 à 8), orientation portrait / paysage, titre de la page et, pour chaque graphe,
      titre et voies. Chaque graphe a sa légende et un axe Y par unité. La grille est recalculée
      (2 graphes = deux moitiés égales ; deux colonnes au-delà de 3 en paysage, 4 en portrait) et
-     tout tient sur la page A4 ; l'aperçu est identique au PDF exporté. Polices jamais sous 7 pt.
+     tout tient sur la page A4 ; l'aperçu est identique à l'export, en **image PNG** par défaut
+     (à insérer dans un rapport ; aussi SVG ou PDF). Une même unité garde la **même échelle Y**
+     dans tous les graphes (limites °C / %HR fixées dans les réglages des axes reprises). Polices
+     jamais sous 7 pt.
      La page peut être ajoutée au rapport PDF ;
    - **Rapport PDF pour le client** : fichiers sources, statistiques par voie, graphique,
      journal des traitements.

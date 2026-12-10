@@ -144,3 +144,53 @@ def test_save_layout_and_report_page(session, tmp_path):
     assert pages(with_page) == pages(without) + 1
     empty = MultiLayout([Panel("Rien", [])])
     assert pages(build_report(session, all_keys(session), None, tmp_path / "r3.pdf", layout=empty)) == pages(without)
+
+
+def test_same_unit_same_scale_in_every_graph(session):
+    """Retour client #21 : une même unité garde la même échelle Y d'un graphe à l'autre."""
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    i1, i2, u, t = key_of(session, "I1"), key_of(session, "I2"), key_of(session, "U"), key_of(session, "T")
+    layout = MultiLayout([Panel("A", [i1, u]), Panel("B", [i2]), Panel("C", [t, i2])])
+    plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+    plot.draw(session, layout)
+    current = [a for axes in plot.axes_by_panel for a in axes if a.get_ylabel() == "Courant (A)"]
+    assert len(current) == 3
+    limits = {tuple(round(v, 9) for v in a.get_ylim()) for a in current}
+    assert len(limits) == 1  # I1 (≈ 2,5 A) et I2 (1,2 A) : même échelle partout
+    low, high = limits.pop()
+    assert low < 1.2 and high > 2.59
+    ticks = {tuple(round(v, 9) for v in a.yaxis.get_major_locator().tick_values(low, high)) for a in current}
+    assert len(ticks) == 1  # mêmes graduations
+    assert ("courant", "A") in plot.shared_scales
+
+    layout.same_scales = False  # case décochée : chaque graphe à sa propre échelle
+    plot.draw(session, layout)
+    current = [a for axes in plot.axes_by_panel for a in axes if a.get_ylabel() == "Courant (A)"]
+    assert len({tuple(round(v, 9) for v in a.get_ylim()) for a in current}) > 1
+
+
+def test_fixed_temperature_limits_are_kept(session):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+    from analyser_data.plotting import PlotSettings
+    from analyser_data.channels import TEMPERATURE
+
+    settings = PlotSettings()
+    settings.y_axis(TEMPERATURE).min = 0
+    settings.y_axis(TEMPERATURE).max = 50
+    layout = MultiLayout([Panel("A", [key_of(session, "T")]), Panel("B", [key_of(session, "U"), key_of(session, "T")])])
+    plot = MultiPlot(Figure(figsize=A4_SIZES["portrait"]))
+    plot.draw(session, layout, settings=settings)
+    temps = [a for axes in plot.axes_by_panel for a in axes if a.get_ylabel() == "Température (°C)"]
+    assert [a.get_ylim() for a in temps] == [(0, 50), (0, 50)]
+
+
+def test_png_image_for_a_report(session, tmp_path):
+    from PIL import Image
+
+    layout = default_layout(session, all_keys(session))
+    png = save_layout(session, layout, None, tmp_path / "page.png")
+    with Image.open(png) as image:  # A4 paysage à 200 dpi : net une fois inséré dans un rapport
+        assert image.size == (2338, 1654)

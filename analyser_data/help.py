@@ -402,7 +402,9 @@ Menu « Exporter » :
   pour chaque graphe son titre et ses voies. Chaque graphe a sa légende et un axe Y par unité
   (V, A, °C… : échelles lisibles même très différentes). La grille est recalculée : 2 graphes
   = deux moitiés égales ; au-delà de 3 (paysage) ou 4 (portrait), deux colonnes. L'aperçu est
-  la page A4 réduite : ce qui est exporté (PDF, PNG, SVG) ou imprimé est identique. Polices
+  la page A4 réduite : ce qui est exporté en image (PNG par défaut, pour l'insérer dans un
+  rapport ; aussi SVG ou PDF) ou imprimé est identique. Une même unité garde la même échelle
+  Y (limites et graduations) dans tous les graphes (case cochée par défaut). Polices
   réduites quand les graphes sont nombreux, jamais sous 7 points. Zoom commun à tous les
   graphes ; « Proposer d'après les voies cochées » fait un graphe par grandeur. Case « Ajouter
   cette page au rapport PDF » : la page est reprise dans le rapport, après le graphique.
@@ -422,7 +424,9 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   title and channels. Each graph has its legend and one Y axis per unit (V, A, °C…: readable
   even with very different scales). The grid is recomputed: 2 graphs = two equal halves; above
   3 (landscape) or 4 (portrait), two columns. The preview is the reduced A4 page: what is
-  exported (PDF, PNG, SVG) or printed is identical. Fonts get smaller with many graphs, never
+  exported as an image (PNG by default, to insert in a report; also SVG or PDF) or printed is
+  identical. The same unit keeps the same Y scale (limits and ticks) in every graph (box ticked
+  by default). Fonts get smaller with many graphs, never
   below 7 points. Zoom is shared by all graphs; “Suggest from checked channels” makes one
   graph per quantity. “Add this page to the PDF report” box: the page is included in the
   report, after the chart.

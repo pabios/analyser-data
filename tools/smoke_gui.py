@@ -749,6 +749,13 @@ def main():
     pump(root)
     assert tuple(round(v, 2) for v in multi.figure.get_size_inches()) == (8.27, 11.69), multi.figure.get_size_inches()
     shot_window(multi, "50_multigraphes_portrait.png")
+    # Retour client #21 : même échelle pour une même unité (A dans les deux graphes), export en image
+    current = [a for axes in multi.plot.axes_by_panel for a in axes if a.get_ylabel() == "Courant (A)"]
+    assert len(current) == 2 and len({a.get_ylim() for a in current}) == 1, [a.get_ylim() for a in current]
+    mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "multigraphes.png")
+    multi.export()
+    wait_idle(root, gui)
+    assert (OUT / "multigraphes.png").read_bytes()[:4] == b"\x89PNG"
     mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "multigraphes.pdf")
     multi.export()
     wait_idle(root, gui)
