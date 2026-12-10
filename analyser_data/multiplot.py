@@ -47,6 +47,7 @@ class MultiLayout:
     orientation: str = "landscape"
     title: str = ""
     in_report: bool = True  # ajoutée au rapport PDF
+    same_scales: bool = True  # même échelle Y pour une même unité dans tous les graphes (retour client #21)
 
     def keys(self) -> List[Key]:
         out: List[Key] = []
@@ -125,6 +126,7 @@ class MultiPlot:
         self._traces: List[_Trace] = []
         self.panel_axes = []  # axe principal de chaque graphe
         self.axes_by_panel: List[list] = []  # tous les axes Y de chaque graphe
+        self.shared_scales: Dict[Tuple[str, str], Tuple[float, float]] = {}  # échelle commune par unité
 
     def draw(self, session, layout: MultiLayout, view=None, settings: Optional[PlotSettings] = None) -> None:
         from .theme import C
@@ -185,6 +187,8 @@ class MultiPlot:
                     for a in axes:
                         a.relim()
                         a.autoscale_view(scalex=False)
+            if layout.same_scales:
+                self._share_scales(settings)
             first.callbacks.connect("xlim_changed", lambda _ax: self.refresh())
         fig.text(0.995, 0.003, "{} v{}".format(APP_NAME, __version__), fontsize=6.5, color=C["muted_fg"],
                  ha="right", va="bottom")
@@ -210,6 +214,7 @@ class MultiPlot:
             target = ax if g == 0 else ax.twinx()
             if g >= 2:
                 target.spines["right"].set_position(("outward", RIGHT_AXIS_STEP * (g - 1)))
+            target._unit_group = (group[0].quantity, normalize_unit(group[0].unit or ""))
             axes.append(target)
             colors = []
             for s in group:
@@ -257,6 +262,45 @@ class MultiPlot:
             a.relim()
             a.autoscale_view()
         return axes
+
+    def _share_scales(self, settings: PlotSettings) -> None:
+        """Même échelle Y (limites et graduations) pour une même unité dans tous les graphes : on
+        compare les graphes d'un coup d'œil. Limites °C / %HR fixées dans « Modifier les axes et les
+        courbes » reprises telles quelles ; sinon, limites communes d'après les données."""
+        from matplotlib.ticker import MultipleLocator
+        from .channels import HUMIDITY, TEMPERATURE
+
+        groups: Dict[Tuple[str, str], list] = {}
+        for axes in self.axes_by_panel:
+            for a in axes:
+                unit = getattr(a, "_unit_group", None)
+                if unit is not None:
+                    groups.setdefault(unit, []).append(a)
+        self.shared_scales = {}
+        for (quantity, unit), axes in groups.items():
+            fixed = settings.y.get(quantity) if quantity in (TEMPERATURE, HUMIDITY) else None
+            lows = [a.dataLim.y0 for a in axes if np.isfinite(a.dataLim.y0)]
+            highs = [a.dataLim.y1 for a in axes if np.isfinite(a.dataLim.y1)]
+            if not lows or not highs:
+                continue
+            low, high = min(lows), max(highs)
+            if fixed is not None and fixed.min is not None:
+                low = fixed.min
+            if fixed is not None and fixed.max is not None:
+                high = fixed.max
+            if high <= low:  # valeur constante : petite marge autour
+                pad = abs(low) * 0.05 or 1.0
+                low, high = low - pad, high + pad
+            elif fixed is None or (fixed.min is None and fixed.max is None):
+                margin = (high - low) * 0.05
+                low, high = low - margin, high + margin
+            ticks = MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10]).tick_values(low, high)
+            step = float(ticks[1] - ticks[0]) if len(ticks) > 1 else None
+            for a in axes:
+                a.set_ylim(low, high)
+                if step:
+                    a.yaxis.set_major_locator(MultipleLocator(step))
+            self.shared_scales[(quantity, unit)] = (low, high)
 
     def refresh(self) -> None:
         """Points visibles recalculés (zoom, déplacement), puis échelles Y ajustées."""

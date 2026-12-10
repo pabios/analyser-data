@@ -42,7 +42,7 @@ class MultiPlotDialog(tk.Toplevel):
         buttons = ttk.Frame(body)
         buttons.pack(side=tk.BOTTOM, fill=tk.X, pady=(10, 0))  # en premier : toujours visibles
         ttk.Button(buttons, text=_("Fermer"), command=self.close).pack(side=tk.RIGHT)
-        ttk.Button(buttons, text=_("Exporter la page A4 (PDF, PNG, SVG)…"), style="Primary.TButton",
+        ttk.Button(buttons, text=_("Exporter en image (PNG, SVG, PDF)…"), style="Primary.TButton",
                    command=self.export).pack(side=tk.RIGHT, padx=(0, 6))
         self.lbl_info = ttk.Label(buttons, text="", style="Muted.TLabel")
         self.lbl_info.pack(side=tk.LEFT)
@@ -78,6 +78,10 @@ class MultiPlotDialog(tk.Toplevel):
                            values=[_(v) for v in PERIODS.values()])
         box.pack(fill=tk.X, pady=(2, 0))
         box.bind("<<ComboboxSelected>>", lambda _e: self.redraw(reset_view=True))
+        self.scales_var = tk.BooleanVar(value=self.layout.same_scales)
+        ttk.Checkbutton(page, text=_("Même échelle pour une même unité dans tous les graphes"),
+                        variable=self.scales_var, style="Card.TCheckbutton",
+                        command=self._on_scales).pack(anchor=tk.W, pady=(8, 0))
         self.report_var = tk.BooleanVar(value=self.layout.in_report)
         ttk.Checkbutton(page, text=_("Ajouter cette page au rapport PDF"), variable=self.report_var,
                         style="Card.TCheckbutton", command=self._on_report).pack(anchor=tk.W, pady=(8, 0))
@@ -172,6 +176,10 @@ class MultiPlotDialog(tk.Toplevel):
         self._resize_preview()
         self.redraw()
 
+    def _on_scales(self) -> None:
+        self.layout.same_scales = bool(self.scales_var.get())
+        self.redraw()
+
     def _on_report(self) -> None:
         self.layout.in_report = bool(self.report_var.get())
 
@@ -241,9 +249,9 @@ class MultiPlotDialog(tk.Toplevel):
             messagebox.showinfo(_("Multi-graphes A4"), _("Choisissez au moins une voie dans un graphe."), parent=self)
             return
         path = filedialog.asksaveasfilename(
-            parent=self, title=_("Enregistrer la page multi-graphes A4"), defaultextension=".pdf",
-            initialfile="analyser_data_multigraphes.pdf",
-            filetypes=[("Document PDF", "*.pdf"), (_("Image PNG"), "*.png"), (_("Image vectorielle SVG"), "*.svg")])
+            parent=self, title=_("Enregistrer la page multi-graphes A4"), defaultextension=".png",
+            initialfile="analyser_data_multigraphes.png",
+            filetypes=[(_("Image PNG"), "*.png"), (_("Image vectorielle SVG"), "*.svg"), ("Document PDF", "*.pdf")])
         if not path:
             return
         view = self.plot.current_view()
