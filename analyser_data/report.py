@@ -2,7 +2,7 @@
 
 Le rapport PDF (A4 paysage) contient :
 1. une page de synthèse : fichiers sources, base de temps, voies, statistiques par voie ;
-2. le graphique, tel qu'affiché (même zoom) ;
+2. le graphique, tel qu'affiché (même zoom), puis la page multi-graphes A4 si elle est définie ;
 3. le journal des traitements (traçabilité : nettoyages, décalages, corrections au clic).
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ def save_figure_image(session, keys: Sequence[Key], view: Optional[Tuple[float, 
 
 
 def build_report(session, keys: Sequence[Key], view: Optional[Tuple[float, float]], path,
-                 title: str = "", progress: Optional[Callable] = None, settings=None) -> Path:
+                 title: str = "", progress: Optional[Callable] = None, settings=None, layout=None) -> Path:
     """Rapport PDF : synthèse + graphique + journal des traitements."""
     path = Path(path)
     title = title or _("Rapport de traitement des mesures")
@@ -50,6 +50,12 @@ def build_report(session, keys: Sequence[Key], view: Optional[Tuple[float, float
         if progress:
             progress(_("Rapport — graphique…"), 0.4)
         pdf.savefig(_plot_figure(session, keys, view, title, settings))
+        if layout is not None and not layout.is_empty():  # issue #21 : page multi-graphes A4
+            from .multiplot import layout_figure
+
+            if progress:
+                progress(_("Rapport — page multi-graphes A4…"), 0.6)
+            pdf.savefig(layout_figure(session, layout, view, settings))
         if progress:
             progress(_("Rapport — journal des traitements…"), 0.8)
         for page in _journal_pages(session, title):

@@ -713,6 +713,57 @@ def main():
     print("unités : OK")
     print("fusion chronologique : OK")
 
+    # Issue #21 : plusieurs graphes titrés sur une page A4 (paysage puis portrait), export et rapport
+    import analyser_data.multiplot_dialog as mp_module
+
+    gui.session.clear()
+    gui._checked.clear()
+    gui.multi_layout = None
+    gui.open_files(EXAMPLES)
+    wait_idle(root, gui)
+    multi = gui.open_multiplot()
+    pump(root)
+    layout = gui.multi_layout
+    assert [p.title for p in layout.panels][:2] == ["Tension", "Courant"], [p.title for p in layout.panels]
+    multi.count_var.set("2")
+    multi._on_count()
+    multi.title_var.set("Essai thermique - Banc 1")
+    multi.panel_titles[0].set("Suivi Électrique & Thermique")
+    lst = multi.panel_lists[0]
+    lst.selection_clear(0, "end")
+    for label in ("Channel 3", "Channel 4", "Channel 2"):  # V, A, °C : trois axes Y
+        lst.selection_set(next(i for i, t in enumerate(multi.key_texts) if t.startswith(label + " ")))
+    multi.redraw(reset_view=True)
+    pump(root)
+    assert len(multi.plot.axes_by_panel[0]) == 3, multi.plot.axes_by_panel
+    assert tuple(round(v, 2) for v in multi.figure.get_size_inches()) == (11.69, 8.27), multi.figure.get_size_inches()
+    multi.figure.canvas.draw()
+    renderer = multi.figure.canvas.get_renderer()
+    W, H = multi.figure.bbox.width, multi.figure.bbox.height
+    for a in multi.figure.axes:  # tout tient dans la page : axes, titres, légendes
+        box = a.get_tightbbox(renderer)
+        assert box.x0 >= -2 and box.y0 >= -2 and box.x1 <= W + 2 and box.y1 <= H + 2, (box, W, H)
+    shot_window(multi, "49_multigraphes_paysage.png")
+    multi.orientation_var.set("Portrait")
+    multi._on_orientation()
+    pump(root)
+    assert tuple(round(v, 2) for v in multi.figure.get_size_inches()) == (8.27, 11.69), multi.figure.get_size_inches()
+    shot_window(multi, "50_multigraphes_portrait.png")
+    mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "multigraphes.pdf")
+    multi.export()
+    wait_idle(root, gui)
+    assert (OUT / "multigraphes.pdf").stat().st_size > 10000
+    assert any("Page multi-graphes A4" in text for _t, text in gui.session.journal)
+    app_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "rapport_multi.pdf")
+    gui.export_report()
+    wait_idle(root, gui)
+    pages = (OUT / "rapport_multi.pdf").read_bytes().count(b"/Type /Page\n") or \
+        (OUT / "rapport_multi.pdf").read_bytes().count(b"/Type /Page ")
+    multi.close()
+    pump(root)
+    assert gui.multiplot_dialog is None and gui.multi_layout.panels[0].title == "Suivi Électrique & Thermique"
+    print("multi-graphes A4 : OK", pages)
+
     help_window = app_module.HelpWindow.open(root, "Nettoyage")
     shot_window(help_window, "12_aide.png")
     help_window.destroy()
