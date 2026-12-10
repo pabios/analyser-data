@@ -279,7 +279,7 @@ class ScrollFrame(ttk.Frame):
             path = str(widget)
         except Exception:
             return
-        if not path.startswith(str(self)) or isinstance(widget, ttk.Treeview):
+        if not path.startswith(str(self)) or isinstance(widget, (ttk.Treeview, tk.Listbox)):
             return
         if not self._scrollbar_shown:
             return

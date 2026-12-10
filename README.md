@@ -91,6 +91,13 @@ python main.py
    - **Données nettoyées (CSV + journal)** : fichier `;` prêt pour Excel, avec un fichier
      `…_journal.txt` qui trace tous les traitements appliqués ;
    - **Image du graphique** (PNG, PDF, SVG) ;
+   - **Multi-graphes sur une page A4** (aussi bouton **Multi-graphes A4** sous le graphique) :
+     plusieurs graphes titrés sur une même page (ex. Température, Tension, Courant). Nombre de
+     graphes (1 à 8), orientation portrait / paysage, titre de la page et, pour chaque graphe,
+     titre et voies. Chaque graphe a sa légende et un axe Y par unité. La grille est recalculée
+     (2 graphes = deux moitiés égales ; deux colonnes au-delà de 3 en paysage, 4 en portrait) et
+     tout tient sur la page A4 ; l'aperçu est identique au PDF exporté. Polices jamais sous 7 pt.
+     La page peut être ajoutée au rapport PDF ;
    - **Rapport PDF pour le client** : fichiers sources, statistiques par voie, graphique,
      journal des traitements.
 

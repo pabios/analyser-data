@@ -396,6 +396,16 @@ Menu « Exporter » :
   « …_journal.txt » qui liste tous les traitements appliqués (traçabilité).
 • Image du graphique (PNG, PDF, SVG) : le graphique tel qu'affiché (même zoom), au
   format A4 paysage, pour l'insérer dans un rapport.
+• Multi-graphes sur une page A4 (aussi : bouton « Multi-graphes A4 » sous le graphique) :
+  plusieurs graphes titrés sur une même page (ex. Température, Tension, Courant). On choisit
+  le nombre de graphes (1 à 8), l'orientation (portrait ou paysage), le titre de la page, et
+  pour chaque graphe son titre et ses voies. Chaque graphe a sa légende et un axe Y par unité
+  (V, A, °C… : échelles lisibles même très différentes). La grille est recalculée : 2 graphes
+  = deux moitiés égales ; au-delà de 3 (paysage) ou 4 (portrait), deux colonnes. L'aperçu est
+  la page A4 réduite : ce qui est exporté (PDF, PNG, SVG) ou imprimé est identique. Polices
+  réduites quand les graphes sont nombreux, jamais sous 7 points. Zoom commun à tous les
+  graphes ; « Proposer d'après les voies cochées » fait un graphe par grandeur. Case « Ajouter
+  cette page au rapport PDF » : la page est reprise dans le rapport, après le graphique.
 • Rapport PDF pour le client : synthèse (fichiers sources, appareils, périodes, base de
   temps), statistiques par voie sur la période affichée (min, max, moyenne,
   écart-type, points modifiés), graphique et journal des traitements.
@@ -406,6 +416,16 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   “…_journal.txt” file listing every treatment applied (traceability).
 • Chart image (PNG, PDF, SVG): the chart as displayed (same zoom), A4 landscape, to
   insert in a report.
+• Multiple graphs on an A4 page (also: “A4 multi-graphs” button under the chart): several
+  titled graphs on one page (e.g. Temperature, Voltage, Current). Choose the number of graphs
+  (1 to 8), the orientation (portrait or landscape), the page title, and for each graph its
+  title and channels. Each graph has its legend and one Y axis per unit (V, A, °C…: readable
+  even with very different scales). The grid is recomputed: 2 graphs = two equal halves; above
+  3 (landscape) or 4 (portrait), two columns. The preview is the reduced A4 page: what is
+  exported (PDF, PNG, SVG) or printed is identical. Fonts get smaller with many graphs, never
+  below 7 points. Zoom is shared by all graphs; “Suggest from checked channels” makes one
+  graph per quantity. “Add this page to the PDF report” box: the page is included in the
+  report, after the chart.
 • PDF report for the customer: summary (source files, devices, periods, time base),
   per-channel statistics over the period shown (min, max, mean, standard deviation,
   modified points), chart and processing log.

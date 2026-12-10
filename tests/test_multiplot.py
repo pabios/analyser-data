@@ -1,0 +1,146 @@
+"""Issue #21 : plusieurs graphes titrés sur une page A4 (portrait / paysage), un axe Y par unité."""
+import pandas as pd
+import pytest
+
+from analyser_data.loader import load_measurement
+from analyser_data.multiplot import (A4_SIZES, MAX_PANELS, MIN_FONT, MultiLayout, Panel, default_layout, font_sizes,
+                                     grid_shape, layout_figure, save_layout)
+from analyser_data.report import build_report
+from analyser_data.session import Session
+
+
+def make_file(path, n=600):
+    t0 = pd.Timestamp("2026-12-10 10:00:00")
+    rows = ["{};{:.3f};{:.3f};{:.2f};{:.1f}".format(
+        (t0 + pd.Timedelta(seconds=i)).strftime("%d/%m/%Y %H:%M:%S"), 2.5 + (i % 10) / 100, 1.2, 12.0 - i / 1000,
+        25 + i / 100) for i in range(n)]
+    path.write_text("\n".join(["Date;I1 (A);I2 (A);U (V);T (°C)"] + rows) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def session(tmp_path):
+    make_file(tmp_path / "essai.csv")
+    s = Session()
+    s.add_measurements([load_measurement(tmp_path / "essai.csv")])
+    return s
+
+
+def all_keys(session):
+    return [(m.name, c.label) for m in session.measurements.values() for c in m.channels]
+
+
+def key_of(session, start):
+    return next(k for k in all_keys(session) if k[1].startswith(start))
+
+
+def test_grid_follows_count_and_orientation():
+    assert grid_shape(1, "landscape") == (1, 1)
+    assert grid_shape(2, "landscape") == (2, 1)  # 50 % / 50 % en hauteur (exemple du ticket)
+    assert grid_shape(3, "landscape") == (3, 1)
+    assert grid_shape(4, "landscape") == (2, 2)
+    assert grid_shape(4, "portrait") == (4, 1)
+    assert grid_shape(5, "portrait") == (3, 2)
+    assert grid_shape(MAX_PANELS, "landscape") == (4, 2)
+
+
+def test_fonts_never_below_readable_size():
+    for rows in range(1, 5):
+        for cols in (1, 2):
+            sizes = font_sizes(rows, cols)
+            assert min(sizes.values()) >= MIN_FONT
+    assert font_sizes(1, 1)["tick"] > font_sizes(4, 2)["tick"]
+
+
+def test_default_layout_one_graph_per_quantity(session):
+    layout = default_layout(session, all_keys(session))
+    assert [p.title for p in layout.panels] == ["Courant", "Tension", "Température"]
+    assert len(layout.panels[0].keys) == 2
+    assert default_layout(session, []).panels == [Panel()]
+
+
+def test_resize_keep_only_and_rename(session):
+    i1, u = key_of(session, "I1"), key_of(session, "U")
+    layout = MultiLayout([Panel("A", [i1, u])])
+    layout.resize(3)
+    assert len(layout.panels) == 3 and layout.panels[2].keys == []
+    layout.resize(99)
+    assert len(layout.panels) == MAX_PANELS
+    layout.resize(1)
+    assert [p.title for p in layout.panels] == ["A"]
+    layout.rename_key(i1, ("essai.csv", "I1 (mA)"))
+    assert layout.panels[0].keys[0] == ("essai.csv", "I1 (mA)")
+    layout.keep_only([u])
+    assert layout.panels[0].keys == [u]
+
+
+def fits_in_page(fig):
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    width, height = fig.bbox.width, fig.bbox.height
+    for ax in fig.axes:
+        box = ax.get_tightbbox(renderer)
+        if not (box.x0 >= -1 and box.y0 >= -1 and box.x1 <= width + 1 and box.y1 <= height + 1):
+            return False
+    return True
+
+
+@pytest.mark.parametrize("orientation", ["landscape", "portrait"])
+@pytest.mark.parametrize("count", [1, 2, 3, 4, 6, 8])
+def test_whole_page_fits_a4(session, orientation, count):
+    keys = all_keys(session)
+    layout = MultiLayout([Panel("Graphe {}".format(i + 1), keys[: 1 + i % len(keys)]) for i in range(count)],
+                         orientation=orientation, title="Essai thermique - Banc 1")
+    fig = layout_figure(session, layout)
+    assert tuple(fig.get_size_inches()) == pytest.approx(A4_SIZES[orientation])
+    assert fits_in_page(fig)  # titres, axes et légendes : rien ne déborde de la page
+
+
+def test_one_y_axis_per_unit_and_titles(session):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    layout = MultiLayout([Panel("Suivi Électrique & Thermique",
+                                [key_of(session, "T"), key_of(session, "U"), key_of(session, "I1"),
+                                 key_of(session, "I2")]),
+                          Panel("Vide", [])])
+    plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+    plot.draw(session, layout)
+    axes = plot.axes_by_panel[0]
+    assert len(axes) == 3  # °C, V, A (les deux courants partagent leur axe)
+    assert [a.get_ylabel() for a in axes] == ["Température (°C)", "Tension (V)", "Courant (A)"]
+    assert plot.panel_axes[0].get_title(loc="left") == "Suivi Électrique & Thermique"
+    assert len(plot.panel_axes[0].get_legend().get_texts()) == 4
+    assert len(plot.axes_by_panel[1]) == 1  # graphe sans voie : un message, pas d'erreur
+
+
+def test_zoomed_period_and_shared_time_axis(session):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    layout = MultiLayout([Panel("A", [key_of(session, "U")]), Panel("B", [key_of(session, "T")])])
+    plot = MultiPlot(Figure(figsize=A4_SIZES["portrait"]))
+    plot.draw(session, layout, view=(2.0, 4.0))
+    assert plot.current_view() == pytest.approx((2.0, 4.0))
+    assert plot.panel_axes[1].get_xlim() == pytest.approx((2.0, 4.0))  # même axe du temps
+    t_axis = plot.axes_by_panel[1][0]
+    low, high = t_axis.get_ylim()
+    assert low > 25 + 100 / 100 and high < 25 + 260 / 100  # échelle Y d'après la période choisie
+
+
+def test_save_layout_and_report_page(session, tmp_path):
+    layout = default_layout(session, all_keys(session))
+    pdf = save_layout(session, layout, None, tmp_path / "page.pdf")
+    assert pdf.stat().st_size > 5000
+    assert any("Page multi-graphes A4" in text for _t, text in session.journal)
+    png = save_layout(session, layout, (1, 5), tmp_path / "page.png", dpi=60)
+    assert png.read_bytes()[:4] == b"\x89PNG"
+
+    without = build_report(session, all_keys(session), None, tmp_path / "r1.pdf")
+    with_page = build_report(session, all_keys(session), None, tmp_path / "r2.pdf", layout=layout)
+
+    def pages(path):
+        return path.read_bytes().count(b"/Type /Page\n") + path.read_bytes().count(b"/Type /Page ")
+
+    assert pages(with_page) == pages(without) + 1
+    empty = MultiLayout([Panel("Rien", [])])
+    assert pages(build_report(session, all_keys(session), None, tmp_path / "r3.pdf", layout=empty)) == pages(without)

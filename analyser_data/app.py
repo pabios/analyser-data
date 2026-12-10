@@ -41,6 +41,8 @@ from .loader import write_anonymized_extract, write_extract
 from .merge import MergeError, folder_files, merge_files, merge_headline, merge_summary
 from .message_window import long_choice, long_info
 from .units_dialog import UnitsDialog
+from .multiplot import default_layout
+from .multiplot_dialog import MultiPlotDialog
 from .report import build_report, save_figure_image
 from .session import format_hms_safe, is_clim_file, journal_path, legend_label
 from .plotting import PlotManager, PlotSettings, format_hms
@@ -71,6 +73,8 @@ class AnalyserDataApp:
         self._gid_key: Dict[str, Key] = {}  # gid de courbe -> voie
         self._key_color: Dict[Key, str] = {}  # voie -> couleur de sa courbe
         self.plot_settings = initial_plot_settings()  # axes et courbes réglés par l'utilisateur (gardés au redessin)
+        self.multi_layout = None  # page A4 multi-graphes (issue #21), gardée tant que les fichiers restent
+        self.multiplot_dialog = None
         try:  # corrections de température / d'humidité mémorisées (issue #11)
             self.session.set_temperature_offset(get_setting("temperature_offset", 0.0))
             self.session.set_humidity_offset(get_setting("humidity_offset", 0.0))
@@ -190,6 +194,7 @@ class AnalyserDataApp:
                        font=self.fonts.base)
         menu.add_command(label=_("Données nettoyées (CSV + journal)…"), command=self.export_csv)
         menu.add_command(label=_("Image du graphique (PNG, PDF, SVG)…"), command=self.export_image)
+        menu.add_command(label=_("Multi-graphes sur une page A4…"), command=self.open_multiplot)
         menu.add_separator()
         menu.add_command(label=_("Rapport PDF pour le client…"), command=self.export_report)
         self.export_button.configure(menu=menu)
@@ -360,7 +365,7 @@ class AnalyserDataApp:
         holder.pack_propagate(False)
         self.canvas = FigureCanvasTkAgg(self.figure, master=holder)
         toolbar = _Toolbar(self.canvas, frame, on_home=self._on_home, on_edit=self.edit_axes,
-                           on_legend=self.toggle_legend)
+                           on_legend=self.toggle_legend, on_multi=self.open_multiplot)
         toolbar.update()
         _flatten_toolbar(toolbar)
         toolbar.pack(side=tk.BOTTOM, fill=tk.X)
@@ -596,6 +601,9 @@ class AnalyserDataApp:
         self.session.clear()
         self._checked.clear()
         self.plot_settings = initial_plot_settings()
+        if self.multiplot_dialog is not None:
+            self.multiplot_dialog.close()
+        self.multi_layout = None
         self._set_offset(0.0)
         self._rebuild_tree()
         self.redraw()
@@ -662,6 +670,8 @@ class AnalyserDataApp:
         for key, unit in changes.items():  # vérifier tout avant de convertir quoi que ce soit
             ch = self.session.measurements[key[0]].channel(key[1])
             self.session.convert_unit(key, ch.unit)  # même unité : aucun effet, mais lève si interdit
+        if self.multiplot_dialog is not None:  # fermée d'abord : sa liste des voies (noms, unités) change
+            self.multiplot_dialog.close()
         for key, unit in changes.items():
             new_key = self.session.convert_unit(key, unit)
             if new_key != key:  # voie renommée (« I (A) » -> « I (mA) ») : coche et style suivent
@@ -669,9 +679,38 @@ class AnalyserDataApp:
                     self._checked[new_key] = self._checked.pop(key)
                 if key in self.plot_settings.curves:
                     self.plot_settings.curves[new_key] = self.plot_settings.curves.pop(key)
+                if self.multi_layout is not None:
+                    self.multi_layout.rename_key(key, new_key)
         self._rebuild_tree()
         self._redraw_with_view(None)  # nouvelles valeurs : limites des axes recalculées
         self._set_status(_("Unité convertie pour {} voie(s) (noté dans le journal).").format(len(changes)))
+
+    def open_multiplot(self):
+        """Issue #21 : plusieurs graphes titrés (ex. Température, Tension, Courant) sur une page A4."""
+        if self.busy:
+            return None
+        if not self.session.measurements:
+            messagebox.showinfo(_("Multi-graphes A4"), _("Ouvrez d'abord des fichiers de mesure."), parent=self.root)
+            return None
+        if self.multiplot_dialog is not None:
+            self.multiplot_dialog.close()  # recréée : voies à jour (fichiers ajoutés ou retirés)
+        if self.multi_layout is None:
+            self.multi_layout = default_layout(self.session, self.selected_keys())
+        else:
+            self.multi_layout.keep_only([(m.name, ch.label) for m in self.session.measurements.values()
+                                         for ch in m.channels])
+        self.multiplot_dialog = MultiPlotDialog(self)
+        return self.multiplot_dialog
+
+    def _report_layout(self):
+        """Page multi-graphes à ajouter au rapport PDF (cochée dans sa fenêtre), sinon None."""
+        layout = self.multi_layout
+        if layout is None or not layout.in_report:
+            return None
+        if self.multiplot_dialog is not None:
+            self.multiplot_dialog._read_panels()
+        layout.keep_only([(m.name, ch.label) for m in self.session.measurements.values() for ch in m.channels])
+        return None if layout.is_empty() else layout
 
     def open_fft(self):
         """Spectre FFT des voies cochées, sur la zone affichée (issue #16)."""
@@ -857,6 +896,7 @@ class AnalyserDataApp:
         if not path:
             return
         view = self.plot.current_view()
+        layout = self._report_layout()
 
         def done(result):
             self._set_status(_("Rapport enregistré : {}").format(path))
@@ -865,7 +905,7 @@ class AnalyserDataApp:
         self.run_in_background(
             _("Création du rapport {}…").format(Path(path).name),
             lambda progress: build_report(self.session, keys, view, path, progress=progress,
-                                          settings=self.plot_settings), done,
+                                          settings=self.plot_settings, layout=layout), done,
             error_title=_("Rapport impossible"),
         )
 
@@ -1312,7 +1352,7 @@ def _thousands(n: int) -> str:
 class _Toolbar(NavigationToolbar2Tk):
     """Barre Matplotlib + bouton « Modifier les axes et les courbes » (comme la version Qt)."""
 
-    def __init__(self, canvas, master, on_home, on_edit, on_legend):
+    def __init__(self, canvas, master, on_home, on_edit, on_legend, on_multi=None):
         self._on_home, self._on_edit = on_home, on_edit
         # « Marges » retiré : la mise en page est automatique. Bouton d'édition avant « Enregistrer ».
         items = [item for item in NavigationToolbar2Tk.toolitems if item[0] != "Subplots"]
@@ -1323,6 +1363,9 @@ class _Toolbar(NavigationToolbar2Tk):
         # Bouton rapide : afficher / masquer la légende (issue #6)
         self.legend_button = self._Button(_("Légende"), None, toggle=False, command=on_legend)
         self.legend_button.configure(padx=8)
+        if on_multi is not None:  # issue #21 : plusieurs graphes titrés sur une page A4
+            self.multi_button = self._Button(_("Multi-graphes A4"), None, toggle=False, command=on_multi)
+            self.multi_button.configure(padx=8)
 
     def home(self, *args):
         self._on_home()

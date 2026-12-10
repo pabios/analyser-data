@@ -433,6 +433,30 @@ def _gaps(x: np.ndarray, window: int = 20) -> np.ndarray:
     return candidates[diffs[candidates] > 10 * local]
 
 
+def refresh_trace(trace: _Trace, view, time_offset_min: float = 0.0) -> None:
+    """Points de la courbe à tracer pour la période ``view`` (réduits, coupés aux interruptions)."""
+    offset = time_offset_min if trace.shiftable else 0.0
+    n = len(trace.x)
+    if view is None:
+        start, stop = 0, n
+    else:
+        start = max(0, int(np.searchsorted(trace.x, view[0] - offset)) - 1)
+        stop = min(n, int(np.searchsorted(trace.x, view[1] - offset)) + 1)
+    y = np.abs(trace.y) if trace.absolute else trace.y
+    index = decimate_indices(y, start, max(start, stop))
+    xs, ys = trace.x[index] + offset, y[index]
+    gaps = trace.gaps[(trace.gaps >= start) & (trace.gaps < max(start, stop) - 1)]
+    if len(gaps):
+        # Interruption de l'enregistrement : les deux bords sont tracés, puis une coupure (NaN)
+        index = np.unique(np.concatenate([index, gaps, gaps + 1]))
+        cut = np.searchsorted(index, gaps, side="right")
+        xs = np.insert(trace.x[index] + offset, cut, np.nan)
+        ys = np.insert(y[index], cut, np.nan)
+        index = np.insert(index, cut, -1)
+    trace.index = index
+    trace.line.set_data(xs, ys)
+
+
 class PlotManager:
     """Dessine les séries sélectionnées sur une figure Matplotlib (sans pyplot)."""
 
@@ -639,26 +663,7 @@ class PlotManager:
             self._refresh(trace, view)
 
     def _refresh(self, trace: _Trace, view) -> None:
-        offset = self.time_offset_min if trace.shiftable else 0.0
-        n = len(trace.x)
-        if view is None:
-            start, stop = 0, n
-        else:
-            start = max(0, int(np.searchsorted(trace.x, view[0] - offset)) - 1)
-            stop = min(n, int(np.searchsorted(trace.x, view[1] - offset)) + 1)
-        y = np.abs(trace.y) if trace.absolute else trace.y
-        index = decimate_indices(y, start, max(start, stop))
-        xs, ys = trace.x[index] + offset, y[index]
-        gaps = trace.gaps[(trace.gaps >= start) & (trace.gaps < max(start, stop) - 1)]
-        if len(gaps):
-            # Interruption de l'enregistrement : les deux bords sont tracés, puis une coupure (NaN)
-            index = np.unique(np.concatenate([index, gaps, gaps + 1]))
-            cut = np.searchsorted(index, gaps, side="right")
-            xs = np.insert(trace.x[index] + offset, cut, np.nan)
-            ys = np.insert(y[index], cut, np.nan)
-            index = np.insert(index, cut, -1)
-        trace.index = index
-        trace.line.set_data(xs, ys)
+        refresh_trace(trace, view, self.time_offset_min)
 
     def _format_coord(self, x, y):
         t = _("{:.2f} %").format(x) if self.percent_axis else format_hms(x)
