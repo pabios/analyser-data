@@ -133,6 +133,7 @@ REPORT_GRID = "#d4d4d4"
 REPORT_MINOR = "#ececec"
 REPORT_HEAD = "#eef1f5"
 HEADER_IN = 0.78  # hauteur du cartouche (pouces)
+_NUMBERED_TEMPERATURE = re.compile(r"^(Température ambiante|Ambient temperature) \d+")
 LEGEND_COLUMNS = 4  # légende au-dessus de chaque graphe : 4 voies par ligne au plus
 PAGE_MARGIN = 0.012  # cadre de page (fraction de la page)
 
@@ -340,6 +341,7 @@ class MultiPlot:
         page_title = next((p.page_title for p in panels if p.page_title), "")
         self.report_style = layout.report_style
         self.header_texts = []
+        self.captions = []
         if layout.report_style:
             fig.set_facecolor("white")
             usable = fig.get_figheight() * (1 - 2 * PAGE_MARGIN) - 0.55
@@ -367,9 +369,7 @@ class MultiPlot:
             self.axes_by_panel.append(axes)
             number = (pages[self.page][i] if i < len(pages[self.page]) else i) + 1
             if layout.report_style:
-                ax.set_title(_("Figure {} — {}").format(number, panel.title) if panel.title
-                             else _("Figure {}").format(number), loc="left", fontsize=fonts["title"],
-                             fontweight="bold", color=REPORT_INK)
+                pass  # légende de figure « Courbe n°1 : Température » sous le graphe (plus bas)
             elif panel.title:
                 ax.set_title(panel.title, loc="left", fontsize=fonts["title"], fontweight="bold", color=C["fg"])
             # Retour #22 : axe des abscisses (graduations et titre) sous chaque graphe
@@ -377,6 +377,15 @@ class MultiPlot:
             ax.set_xlabel(_("Avancement (% de la durée de chaque fichier)") if self.percent_axis
                           else _("Temps (H:MM:SS)"), fontsize=fonts["label"],
                           color=REPORT_SOFT if layout.report_style else C["fg_soft"])
+            if layout.report_style:
+                # Retour #22 : « Courbe n°1 : Température » centré sous le graphe, comme la légende
+                # d'une figure dans un rapport d'essai (à la place du titre au-dessus)
+                caption = (_("Courbe n°{} : {}").format(number, panel.title) if panel.title
+                           else _("Courbe n°{}").format(number))
+                ax.annotate(caption, xy=(0.5, 0), xycoords=ax.xaxis.label, xytext=(0, -3),
+                            textcoords="offset points", ha="center", va="top", fontsize=fonts["title"],
+                            fontweight="bold", color=REPORT_INK)
+                self.captions.append(caption)
         if first is not None:
             if self.percent_axis:
                 first.xaxis.set_major_formatter(FuncFormatter(lambda v, _pos=None: _("{:g} %").format(round(v, 1))))
@@ -484,6 +493,7 @@ class MultiPlot:
             return [ax]
         groups = axis_groups(series)
         axes, handles = [], []
+        single_temperature = sum(1 for s in series if s.quantity == TEMPERATURE) == 1
         for g, group in enumerate(groups):
             target = ax if g == 0 else ax.twinx()
             if g >= 2:
@@ -495,6 +505,9 @@ class MultiPlot:
                 style = settings.curves.get(s.key) or CurveStyle(style=_default_dash(max(0, s.color_index)))
                 color = style.color or palette.get(s.gid, C["fg"])
                 label = style.name or s.label
+                if not style.name and single_temperature:
+                    # Retour #22 : « Température ambiante », sans numéro (un seul fichier par graphe)
+                    label = _NUMBERED_TEMPERATURE.sub(_("Température ambiante"), label)
                 if style.absolute and not style.name:
                     label = "|{}|".format(label)
                 (line,) = target.plot([], [], color=color, linewidth=style.width, linestyle=style.style,

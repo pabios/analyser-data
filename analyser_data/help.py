@@ -418,7 +418,8 @@ Menu « Exporter » :
   « Courbes centrées, même amplitude d'axe » (cochée) : chaque courbe au milieu de son graphe,
   avec la même hauteur d'axe et les mêmes graduations dans tous les graphes.
 • Mise en forme rapport d'essai (cochée par défaut) : cadre de page, cartouche en tête (titre de
-  l'annexe, puis « Date : … », « Axe : … », « Spécimen : … »), figures numérotées (« Figure 1 — Température »), graphes
+  l'annexe, puis « Date : … », « Axe : … », « Spécimen : … »), courbes numérotées (« Courbe n°1 : Température », centré sous le graphe), légende
+  « Température ambiante » sans numéro, graphes
   encadrés sur toute la largeur avec graduations et grille fine, légende au-dessus de chaque
   graphe, axe du temps sous chaque graphe. Ni numéro de page ni nom du logiciel sur les pages.
 • Annexe automatique depuis un dossier : rangez les fichiers dans un dossier, un sous-dossier
@@ -459,7 +460,8 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   bottom of the page). “Centered curves, same axis span” box (ticked): each curve in the middle
   of its graph, with the same axis height and ticks in every graph.
 • Test report layout (ticked by default): page frame, title block at the top (appendix title,
-  then Date, Axis, Specimen), numbered figures (“Figure 1 — Temperature”), full-width framed
+  then Date, Axis, Specimen), numbered curves (“Curve no. 1: Temperature”, centered under the graph), “Ambient
+  temperature” legend without a number, full-width framed
   graphs with ticks and a fine grid, legend above each graph, time axis under every graph. No
   page number or software name on the pages.
 • Automatic appendix from a folder: put the files in a folder, one subfolder per axis (“Axe X”,

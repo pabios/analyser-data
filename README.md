@@ -107,7 +107,7 @@ python main.py
      page). Les données de même nature sont mises dans la même unité (mA et A -> A), et les
      courbes sont centrées avec la même amplitude d'axe dans tous les graphes ;
    - **Mise en forme rapport d'essai** : cadre, cartouche (titre, date, axe, spécimen),
-     figures numérotées, graphes encadrés sur toute la largeur, légende au-dessus de chaque
+     courbes numérotées (« Courbe n°1 : Température » sous le graphe), graphes encadrés sur toute la largeur, légende au-dessus de chaque
      graphe, axe du temps sous chaque graphe, sans numéro de page ni nom du logiciel ;
    - **Annexe automatique depuis un dossier** : un sous-dossier par axe (Axe X, Y, Z), une
      page par spécimen titrée « date — axe — spécimen » (date lue dans le nom des dossiers,
