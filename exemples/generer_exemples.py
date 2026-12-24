@@ -35,6 +35,12 @@ exemples/autres_formats/
       les deux doivent donner les mêmes courbes. Ce .GBD suit la spécification Graphtec telle que le
       lecteur la comprend ; seul un .GBD écrit par l'appareil valide vraiment le lecteur.
 
+exemples/annexe/  (retour #22 : annexe automatique depuis un dossier)
+* Essai vibrations 24-12-2026/Axe X, Axe Y, Axe Z : un sous-dossier par axe, 3 fichiers Graphtec
+      GL860 (un par spécimen, 1 s, 30 min) avec température (°C), tension (V) et courant (A).
+      Menu Exporter ▾ → Annexe automatique depuis un dossier… : une page par axe, graphes titrés
+      « 24/12/2026 — Axe X — Spécimen … ».
+
 Usage : python exemples/generer_exemples.py
 """
 from pathlib import Path
@@ -375,6 +381,37 @@ def gbd():
     (OTHER / "GL860_test_export.CSV").write_bytes(("\r\n".join(csv) + "\r\n").encode("cp1252"))
 
 
+def annex_folder():
+    """Annexe automatique (retour #22) : un dossier d'essai, un sous-dossier par axe (X, Y, Z),
+    un fichier GL860 par spécimen : température °C, tension V et courant A, 1 s, 30 min."""
+    r = np.random.default_rng(2212)  # générateur à part : les autres exemples ne changent pas
+    root = OUT / "annexe" / "Essai vibrations 24-12-2026"
+    n = 30 * 60
+    t = np.arange(n, dtype=float)
+    starts = {"Axe X": "09:00:00", "Axe Y": "11:00:00", "Axe Z": "14:00:00"}
+    for a, (axis, hour) in enumerate(starts.items()):
+        folder = root / axis
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.CSV"):
+            old.unlink()
+        for k in range(3):
+            start = pd.Timestamp("2026-12-24 " + hour) + pd.Timedelta(minutes=40 * k)
+            heat = 6.0 + 2.0 * a + 1.5 * k  # échauffement propre à l'axe et au spécimen
+            temp = 23.0 + k * 0.8 + heat * (1 - np.exp(-t / 400.0)) + r.normal(0, 0.05, n)
+            volt = 12.0 - 0.3 * k + 0.4 * cycles(t, 300.0) + r.normal(0, 0.01, n)
+            curr = (1.5 + 0.2 * a + 0.3 * k) * cycles(t + 30 * k, 300.0) + r.normal(0, 0.005, n)
+            stamps = start + pd.to_timedelta(t, unit="s")
+            lines = ["Vendor,GRAPHTEC Corporation", "Model,GL860", "Sampling,1s",
+                     "Total data points,{}".format(n),
+                     "Start time,{},{}".format(start.strftime("%d/%m/%Y"), start.strftime("%H:%M:%S")),
+                     "Data", "No.,Date&Time,ms,CH1,CH2,CH3,Alarm1", "NO.,Time,ms,degC,V,A,A1234567890"]
+            for j in range(n):
+                lines.append("{},{},0,{:+.2f},{:+.3f},{:+.4f},LLLLLLLLLL".format(
+                    j + 1, stamps[j].strftime("%Y/%m/%d %H:%M:%S"), temp[j], volt[j], curr[j]))
+            name = "Mes-_{}.CSV".format(start.strftime("%y%m%d-%H%M%S"))
+            (folder / name).write_bytes(("\r\n".join(lines) + "\r\n").encode("cp1252"))
+
+
 if __name__ == "__main__":
     for old in OUT.glob("essai_*"):
         old.unlink()
@@ -385,4 +422,5 @@ if __name__ == "__main__":
     pressure()
     merge_parts()
     gbd()
+    annex_folder()
     print("Fichiers d'exemple générés dans", OUT)

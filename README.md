@@ -109,6 +109,7 @@ python main.py
    - **Annexe automatique depuis un dossier** : un sous-dossier par axe (Axe X, Y, Z), un
      graphe par fichier titré « date — axe — spécimen » (date lue dans le nom des dossiers,
      noms des spécimens saisis), une page par axe ;
+     exemple prêt à l'emploi : `exemples/annexe/Essai vibrations 24-12-2026` ;
    - **Rapport PDF pour le client** : fichiers sources, statistiques par voie, graphique,
      journal des traitements.
 

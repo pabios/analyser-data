@@ -95,3 +95,20 @@ def test_new_page_per_axis_even_with_few_files(folder):
     loaded, _errors = session.load_files([g.files[0] for g in groups])
     layout = build_layout(groups, {m.path: m for m in loaded}, [], "", "combined", "portrait")
     assert layout.pages() == [[0], [1], [2]]
+
+
+def test_example_folder_gives_one_page_per_axis():
+    """Dossier d'exemple livré (exemples/annexe) : 3 axes, 3 spécimens, °C + V + A."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "exemples" / "annexe" / "Essai vibrations 24-12-2026"
+    groups = scan_folder(root)
+    assert [g.name for g in groups] == ["Axe X", "Axe Y", "Axe Z"]
+    assert all(len(g.files) == 3 and g.date == date(2026, 12, 24) for g in groups)
+    session = Session()
+    loaded, errors = session.load_files([p for g in groups for p in g.files])
+    assert not errors
+    assert {ch.unit for m in loaded for ch in m.channels} == {"°C", "V", "A"}
+    layout = build_layout(groups, {m.path: m for m in loaded}, ["S1", "S2", "S3"], "", "combined")
+    assert layout.pages() == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
+    assert layout.panels[4].title == "24/12/2026 — Axe Y — S2"
