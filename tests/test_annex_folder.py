@@ -135,9 +135,9 @@ def test_report_style_header_figures_and_time_axis_on_every_graph(folder):
     assert not any("/ 9" in t or APP_NAME in t or "Page" in t for t in every), every
     assert "Axe Y" not in texts
     assert "Axe : Y" in texts and "Date : 24/12/2026" in texts and "Spécimen : S1" in texts  # sur une ligne
-    # Retour #22 : « Courbe n°10 » seul sous le graphe, plus de titre au-dessus
+    # Retour #22 : « Courbe n°10 » à la place du titre, au-dessus du graphe
     assert plot.captions == ["Courbe n°10", "Courbe n°11", "Courbe n°12"]
-    assert not any(a.get_title(loc="left") for a in plot.panel_axes)
+    assert [a.get_title(loc="left") for a in plot.panel_axes] == plot.captions
     # Température : « Température ambiante », sans numéro
     assert plot.panel_axes[0].get_legend().get_texts()[0].get_text() == "Température ambiante"
     for ax in plot.panel_axes:
@@ -179,6 +179,15 @@ def test_header_without_repetition():
 
     assert page_fields("24/12/2026 — Axe Z — Spécimen 2") == [("Date", "24/12/2026"), ("Axe", "Z"), ("Spécimen", "2")]
     assert page_fields("24/12/2026 — Axe Z — Éprouvette 7")[2] == ("Spécimen", "Éprouvette 7")
+    assert page_fields("24/12/2026 — Axe_Y — Specimen 3")[1:] == [("Axe", "Y"), ("Spécimen", "3")]
+    assert page_fields("24/12/2026 — Axes — S1")[1] == ("Axe", "Axes")  # pas un préfixe : inchangé
+    from analyser_data import i18n
+    i18n.set_language("en", save=False)
+    try:  # retour #22 : interface en anglais, dossiers « Axe X » -> « Axis: X »
+        assert page_fields("24/12/2026 — Axe X — Spécimen 1") == [("Date", "24/12/2026"), ("Axis", "X"),
+                                                                  ("Specimen", "1")]
+    finally:
+        i18n.set_language("fr", save=False)
     assert strip_date("Annexe — Essai vibrations 24-12-2026") == "Annexe — Essai vibrations"
     assert strip_date("Vibrations 2026-12-24") == "Vibrations"
     assert strip_date("Essai 12") == "Essai 12"

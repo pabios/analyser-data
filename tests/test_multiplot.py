@@ -222,8 +222,8 @@ def test_annex_spreads_graphs_over_pages(session, tmp_path, orientation, per_pag
 
     for fig in layout_figures(session, layout):
         assert fits_in_page(fig)
-    titles = [t.get_text() for fig in layout_figures(session, layout) for ax in fig.axes for t in ax.texts
-              if t.get_text().startswith("Courbe")]
+    titles = [ax.get_title(loc="left") for fig in layout_figures(session, layout) for ax in fig.axes
+              if ax.get_title(loc="left")]
     # titres saisis, dans l'ordre, numérotés comme les courbes d'un rapport d'essai
     assert titles == ["Courbe n°{}".format(i + 1) for i in range(count)]
 

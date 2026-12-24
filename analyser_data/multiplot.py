@@ -138,11 +138,20 @@ LEGEND_COLUMNS = 4  # légende au-dessus de chaque graphe : 4 voies par ligne au
 PAGE_MARGIN = 0.012  # cadre de page (fraction de la page)
 
 
+# Mots déjà écrits dans l'étiquette de la case, en français comme en anglais (dossiers « Axe X »
+# même avec l'interface en anglais)
+_LABEL_WORDS = {"Axe": ("axe", "axis"), "Spécimen": ("spécimen", "specimen")}
+
+
 def _without_label(value: str, label: str) -> str:
-    """« Axe Z » sous la case AXE -> « Z » ; « Spécimen 2 » sous SPÉCIMEN -> « 2 » (retour #22 :
-    pas de répétition dans le cartouche)."""
-    head = label.lower() + " "
-    return value[len(head):].strip() if value.lower().startswith(head) and value[len(head):].strip() else value
+    """« Axe Z » sous la case Axe -> « Z » ; « Spécimen 2 » sous Spécimen -> « 2 » (retour #22 :
+    pas de répétition dans le cartouche), quelle que soit la langue de l'interface."""
+    words = set(_LABEL_WORDS.get(label, ())) | {_(label).lower(), label.lower()}
+    for word in sorted(words, key=len, reverse=True):
+        rest = value[len(word):]
+        if value.lower().startswith(word) and rest[:1] in (" ", "_", "-") and rest.strip(" _-"):
+            return rest.strip(" _-")
+    return value
 
 
 _DATE_IN_TITLE = re.compile(r"\s*[-—–(]?\s*(?<!\d)(\d{1,2}[-_./]\d{1,2}[-_./](19|20)\d\d|(19|20)\d\d[-_./]\d{1,2}"
@@ -160,8 +169,8 @@ def page_fields(page_title: str) -> List[Tuple[str, str]]:
     sinon une seule case « Objet »."""
     parts = [p.strip() for p in page_title.split("—")] if page_title else []
     if len(parts) == 3 and re.match(r"^\d{2}/\d{2}/\d{4}$", parts[0]):
-        return [(_("Date"), parts[0]), (_("Axe"), _without_label(parts[1], _("Axe"))),
-                (_("Spécimen"), _without_label(parts[2], _("Spécimen")))]
+        return [(_("Date"), parts[0]), (_("Axe"), _without_label(parts[1], "Axe")),
+                (_("Spécimen"), _without_label(parts[2], "Spécimen"))]
     return [(_("Objet"), page_title)] if page_title else []
 
 
@@ -369,7 +378,11 @@ class MultiPlot:
             self.axes_by_panel.append(axes)
             number = (pages[self.page][i] if i < len(pages[self.page]) else i) + 1
             if layout.report_style:
-                pass  # légende de figure « Courbe n°1 » sous le graphe (plus bas)
+                # Retour #22 : « Courbe n°1 » à la place du titre, au-dessus du graphe, numéroté
+                # sur toute l'annexe ; la légende des voies est à droite sur la même ligne
+                caption = _("Courbe n°{}").format(number)
+                ax.set_title(caption, loc="left", fontsize=fonts["title"], fontweight="bold", color=REPORT_INK)
+                self.captions.append(caption)
             elif panel.title:
                 ax.set_title(panel.title, loc="left", fontsize=fonts["title"], fontweight="bold", color=C["fg"])
             # Retour #22 : axe des abscisses (graduations et titre) sous chaque graphe
@@ -377,14 +390,6 @@ class MultiPlot:
             ax.set_xlabel(_("Avancement (% de la durée de chaque fichier)") if self.percent_axis
                           else _("Temps (H:MM:SS)"), fontsize=fonts["label"],
                           color=REPORT_SOFT if layout.report_style else C["fg_soft"])
-            if layout.report_style:
-                # Retour #22 : « Courbe n°1 » seul, centré sous le graphe, comme la légende d'une
-                # figure dans un rapport d'essai (à la place du titre au-dessus)
-                caption = _("Courbe n°{}").format(number)
-                ax.annotate(caption, xy=(0.5, 0), xycoords=ax.xaxis.label, xytext=(0, -3),
-                            textcoords="offset points", ha="center", va="top", fontsize=fonts["title"],
-                            fontweight="bold", color=REPORT_INK)
-                self.captions.append(caption)
         if first is not None:
             if self.percent_axis:
                 first.xaxis.set_major_formatter(FuncFormatter(lambda v, _pos=None: _("{:g} %").format(round(v, 1))))
