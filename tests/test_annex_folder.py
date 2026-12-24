@@ -134,6 +134,7 @@ def test_report_style_header_figures_and_time_axis_on_every_graph(folder):
     every = texts + [t.get_text() for t in fig.texts]
     assert not any("/ 9" in t or APP_NAME in t or "Page" in t for t in every), every
     assert "Axe Y" not in texts
+    assert "Axe : Y" in texts and "Date : 24/12/2026" in texts and "Spécimen : S1" in texts  # sur une ligne
     assert [a.get_title(loc="left") for a in plot.panel_axes] == [
         "Figure 10 — Température", "Figure 11 — Tension", "Figure 12 — Courant"]
     for ax in plot.panel_axes:

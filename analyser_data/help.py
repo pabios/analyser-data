@@ -418,7 +418,7 @@ Menu « Exporter » :
   « Courbes centrées, même amplitude d'axe » (cochée) : chaque courbe au milieu de son graphe,
   avec la même hauteur d'axe et les mêmes graduations dans tous les graphes.
 • Mise en forme rapport d'essai (cochée par défaut) : cadre de page, cartouche en tête (titre de
-  l'annexe, puis Date, Axe, Spécimen), figures numérotées (« Figure 1 — Température »), graphes
+  l'annexe, puis « Date : … », « Axe : … », « Spécimen : … »), figures numérotées (« Figure 1 — Température »), graphes
   encadrés sur toute la largeur avec graduations et grille fine, légende au-dessus de chaque
   graphe, axe du temps sous chaque graphe. Ni numéro de page ni nom du logiciel sur les pages.
 • Annexe automatique depuis un dossier : rangez les fichiers dans un dossier, un sous-dossier

@@ -731,4 +731,5 @@ EN = {
     'Figure {} — {}': 'Figure {} — {}',
     'Figure {}': 'Figure {}',
     'Édité le {} avec {} v{}': 'Issued on {} with {} v{}',
+    '{} :': '{}:',
 }

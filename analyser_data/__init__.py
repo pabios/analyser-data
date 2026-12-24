@@ -5,4 +5,4 @@ du client : issue #22.)
 """
 
 APP_NAME = "PTVC"  # nom affiché partout : fenêtre, en-tête, aide, journal, rapports, images
-__version__ = "0.37.0"
+__version__ = "0.37.1"

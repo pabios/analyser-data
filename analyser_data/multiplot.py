@@ -440,8 +440,13 @@ class MultiPlot:
         x = 0.0
         for (label, value), w in zip(cells, widths):
             box(x, 0, w, 0.5)
-            text(x + 0.008, 0.36, label.upper(), fontsize=size - 3.5, color=REPORT_SOFT)
-            text(x + 0.008, 0.14, value, fontsize=size, fontweight="bold")
+            # Retour #22 : étiquette et valeur alignées sur une ligne, « Axe : X »
+            label_text = head.text(x + 0.008, 0.25, _("{} :").format(label), va="center", fontsize=size,
+                                   color=REPORT_SOFT)
+            item = head.annotate(value, xy=(1, 0.5), xycoords=label_text, xytext=(4, 0), textcoords="offset points",
+                                 va="center", ha="left", fontsize=size, fontweight="bold", color=REPORT_INK)
+            item.set_clip_box(head.bbox)
+            self.header_texts += [label_text.get_text(), value, "{} {}".format(label_text.get_text(), value)]
             x += w
 
     def _draw_page_frame(self, layout: MultiLayout) -> None:
