@@ -51,6 +51,7 @@ class Panel:
     """Un graphe de la page : son titre et ses voies."""
     title: str = ""
     keys: List[Key] = field(default_factory=list)
+    new_page: bool = False  # commence une nouvelle page (annexe automatique : une page par axe)
 
 
 @dataclass
@@ -64,6 +65,7 @@ class MultiLayout:
     same_units: bool = True  # données de même nature dans la même unité (mA et A -> A), retour client #21
     test_type: str = "free"  # TEST_TYPES (issue #22)
     per_page: int = 0  # graphes par page ; 0 : automatique (3 en paysage, 4 en portrait)
+    centered: bool = True  # courbes centrées dans chaque graphe, même amplitude d'axe partout (retour #22)
 
     def allows(self, quantity: str) -> bool:
         """Grandeur admise par le type d'essai (combiné : °C, V, A ; simple : V, A)."""
@@ -78,8 +80,12 @@ class MultiLayout:
     def pages(self) -> List[List[int]]:
         """Indices des graphes de chaque page, dans l'ordre ; au moins une page."""
         size = self.page_size()
-        indices = list(range(len(self.panels))) or [0]
-        return [indices[i:i + size] for i in range(0, len(indices), size)]
+        pages: List[List[int]] = []
+        for i, panel in enumerate(self.panels):
+            if not pages or len(pages[-1]) >= size or (panel.new_page and pages[-1]):
+                pages.append([])
+            pages[-1].append(i)
+        return pages or [[0]]
 
     def keys(self) -> List[Key]:
         out: List[Key] = []
@@ -216,6 +222,27 @@ def _ranges(series, view, settings, time_offset_min: float) -> Dict[Tuple[str, s
     return out
 
 
+def _nice_step(span: float) -> Optional[float]:
+    """Pas de graduation « rond » (1, 2, 2,5, 5 × 10^n) pour environ 6 graduations."""
+    if not (span > 0 and math.isfinite(span)):
+        return None
+    ticks = MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10]).tick_values(0, span)
+    return float(ticks[1] - ticks[0]) if len(ticks) > 1 else None
+
+
+def _x_range(series, time_offset_min: float):
+    """Début et fin de l'axe du temps sur toute l'annexe (même axe X sur toutes les pages)."""
+    lows, highs = [], []
+    for s in series:
+        x = np.asarray(s.x, dtype=float)
+        x = x[np.isfinite(x)]
+        if len(x):
+            offset = time_offset_min if s.shiftable else 0.0
+            lows.append(float(x.min()) + offset)
+            highs.append(float(x.max()) + offset)
+    return (min(lows), max(highs)) if lows else None
+
+
 class MultiPlot:
     """Dessine une MultiLayout sur une figure ; garde les courbes pour suivre le zoom (aperçu)."""
 
@@ -267,6 +294,11 @@ class MultiPlot:
             series, self.unit_notes = harmonize(series)
         all_series = {s.key: s for s in series}
         self.global_ranges = _ranges(all_series.values(), view, settings, self.time_offset_min)
+        # Plage des données de chaque graphe de l'annexe (courbes centrées, même amplitude partout)
+        self.panel_ranges = [_ranges([all_series[k] for k in dict.fromkeys(p.keys) if k in all_series], view,
+                                     settings, self.time_offset_min) for p in layout.panels]
+        self.centered = layout.centered
+        x_range = _x_range(all_series.values(), self.time_offset_min)
 
         if layout.title:
             fig.suptitle(layout.title, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
@@ -280,6 +312,8 @@ class MultiPlot:
             self.panel_axes.append(ax)
             series = [all_series[k] for k in dict.fromkeys(panel.keys) if k in all_series]
             axes = self._draw_panel(ax, series, palette, settings, fonts, legend_rows)
+            for a in axes:
+                a._panel_index = pages[self.page][i] if i < len(pages[self.page]) else -1
             self.axes_by_panel.append(axes)
             if panel.title:
                 ax.set_title(panel.title, loc="left", fontsize=fonts["title"], fontweight="bold", color=C["fg"])
@@ -295,6 +329,8 @@ class MultiPlot:
             else:
                 first.xaxis.set_major_formatter(FuncFormatter(format_axis_time))
                 first.xaxis.set_major_locator(TimeLocator(max_ticks=8 if cols == 1 else 5))
+            if view is None and x_range is not None and self.page_count > 1:
+                view = x_range  # même axe du temps sur toutes les pages de l'annexe
             if view is not None and self._traces:
                 first.set_xlim(*view)
                 self.refresh()
@@ -422,8 +458,23 @@ class MultiPlot:
             elif fixed is None or (fixed.min is None and fixed.max is None):
                 margin = (high - low) * 0.05
                 low, high = low - margin, high + margin
-            ticks = MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10]).tick_values(low, high)
-            step = float(ticks[1] - ticks[0]) if len(ticks) > 1 else None
+            free = fixed is None or (fixed.min is None and fixed.max is None)
+            spans = [r[(quantity, unit)][1] - r[(quantity, unit)][0] for r in getattr(self, "panel_ranges", [])
+                     if (quantity, unit) in r]
+            if getattr(self, "centered", False) and free and spans:
+                # Retour #22 : chaque courbe centrée dans son graphe, avec la même amplitude d'axe
+                # (même hauteur, mêmes graduations) dans tous les graphes de l'annexe
+                span = max(spans) * 1.2 or (abs(high) * 0.1 or 2.0)
+                step = _nice_step(span)
+                for a in axes:
+                    own = self.panel_ranges[a._panel_index].get((quantity, unit)) \
+                        if 0 <= getattr(a, "_panel_index", -1) < len(self.panel_ranges) else None
+                    center = (own[0] + own[1]) / 2 if own else (low + high) / 2
+                    a.set_ylim(center - span / 2, center + span / 2)
+                    a.yaxis.set_major_locator(MultipleLocator(step))
+                self.shared_scales[(quantity, unit)] = (-span / 2, span / 2)
+                continue
+            step = _nice_step(high - low)
             for a in axes:
                 a.set_ylim(low, high)
                 if step:

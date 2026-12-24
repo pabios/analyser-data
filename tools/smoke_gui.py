@@ -792,6 +792,33 @@ def main():
     assert gui.multiplot_dialog is None and gui.multi_layout.panels[0].title == "Graphe annexe 1"
     print("multi-graphes A4 : OK", pages)
 
+    # Retour #22 : annexe automatique depuis un dossier (un sous-dossier par axe, date dans le nom)
+    import shutil
+    from analyser_data.annex_folder_dialog import AnnexFolderDialog
+
+    root_dir = OUT / "Vibrations 2026-12-24"
+    shutil.rmtree(root_dir, ignore_errors=True)
+    for axis in ("Axe X", "Axe Y", "Axe Z"):
+        (root_dir / axis).mkdir(parents=True)
+        for i in range(2):
+            shutil.copy(EXAMPLES[0], root_dir / axis / "essai_{}.CSV".format(i + 1))
+    annex = AnnexFolderDialog(gui, root_dir)
+    annex.specimens.delete("1.0", "end")
+    annex.specimens.insert("1.0", "Spécimen A\nSpécimen B")
+    pump(root)
+    shot_window(annex, "52_annexe_dossier.png")
+    annex.create()
+    wait_idle(root, gui)
+    multi = gui.multiplot_dialog
+    assert multi is not None
+    titles = [p.title for p in gui.multi_layout.panels]
+    assert titles[0] == "24/12/2026 — Axe X — Spécimen A" and titles[-1] == "24/12/2026 — Axe Z — Spécimen B", titles
+    assert gui.multi_layout.pages() == [[0, 1], [2, 3], [4, 5]] and gui.session.time_mode == "zero"
+    pump(root)
+    shot_window(multi, "53_annexe_automatique.png")
+    multi.close()
+    print("annexe automatique : OK")
+
     help_window = app_module.HelpWindow.open(root, "Nettoyage")
     shot_window(help_window, "12_aide.png")
     help_window.destroy()

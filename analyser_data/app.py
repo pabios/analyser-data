@@ -43,6 +43,8 @@ from .message_window import long_choice, long_info
 from .units_dialog import UnitsDialog
 from .multiplot import default_layout
 from .multiplot_dialog import MultiPlotDialog
+from .annex_folder import build_layout, specimen_names
+from .annex_folder_dialog import ask_folder_annex
 from .report import build_report, save_figure_image
 from .session import format_hms_safe, is_clim_file, journal_path, legend_label
 from .plotting import PlotManager, PlotSettings, format_hms
@@ -195,6 +197,7 @@ class AnalyserDataApp:
         menu.add_command(label=_("Données nettoyées (CSV + journal)…"), command=self.export_csv)
         menu.add_command(label=_("Image du graphique (PNG, PDF, SVG)…"), command=self.export_image)
         menu.add_command(label=_("Multi-graphes A4 / Annexe PDF…"), command=self.open_multiplot)
+        menu.add_command(label=_("Annexe automatique depuis un dossier…"), command=self.open_folder_annex)
         menu.add_separator()
         menu.add_command(label=_("Rapport PDF pour le client…"), command=self.export_report)
         self.export_button.configure(menu=menu)
@@ -701,6 +704,55 @@ class AnalyserDataApp:
                                          for ch in m.channels])
         self.multiplot_dialog = MultiPlotDialog(self)
         return self.multiplot_dialog
+
+    def open_folder_annex(self):
+        """Retour client #22 : annexe automatique depuis un dossier (un sous-dossier par axe)."""
+        if self.busy:
+            return None
+        return ask_folder_annex(self)
+
+    def create_folder_annex(self, groups, specimens_text: str, title: str, test_type: str,
+                            orientation: str) -> None:
+        """Charge les fichiers des axes (sauf ceux déjà ouverts), puis construit l'annexe et l'ouvre."""
+        already = {Path(m.path).resolve(): m for m in self.session.measurements.values()}
+        paths = [p for g in groups for p in g.files if Path(p).resolve() not in already]
+        self._last_dir = str(Path(groups[0].files[0]).parent.parent)
+
+        def done(result):
+            loaded, errors = result
+            self.session.add_measurements(loaded)
+            for m in loaded:
+                for ch in m.channels:
+                    self._checked[(m.name, ch.label)] = False  # tracées dans l'annexe, pas dans le graphique
+            # Chaque essai démarre à 0 : les graphes de l'annexe ont le même axe du temps
+            self.session.set_time_mode("zero")
+            self.time_mode_var.set(_(TIME_MODES["zero"]))
+            self._rebuild_tree()
+            self._update_window_label()
+            self.redraw()
+            by_path = {Path(m.path).resolve(): m for m in self.session.measurements.values()}
+            measurements = {p: by_path[Path(p).resolve()] for g in groups for p in g.files
+                            if Path(p).resolve() in by_path}
+            for path, message in errors:
+                self._report_unreadable(path, message)
+            try:
+                layout = build_layout(groups, measurements, specimen_names(specimens_text), title, test_type,
+                                      orientation)
+            except ValueError as exc:
+                messagebox.showinfo(_("Annexe automatique"), str(exc), parent=self.root)
+                return
+            self.session.log(_("Annexe automatique : {} graphe(s), axes {}").format(
+                len(layout.panels), ", ".join(g.name or "—" for g in groups)))
+            if self.multiplot_dialog is not None:
+                self.multiplot_dialog.close()
+            self.multi_layout = layout
+            self.open_multiplot()
+            self._set_status(_("Annexe automatique créée : {} graphe(s) sur {} page(s).").format(
+                len(layout.panels), len(layout.pages())))
+
+        self.run_in_background(_("Lecture des fichiers de l'annexe…"),
+                               lambda progress: self.session.read_files(paths, progress), done,
+                               error_title=_("Annexe impossible"))
 
     def _report_layout(self):
         """Page multi-graphes à ajouter au rapport PDF (cochée dans sa fenêtre), sinon None."""

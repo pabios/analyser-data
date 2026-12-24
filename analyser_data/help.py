@@ -414,7 +414,15 @@ Menu « Exporter » :
   ou simple (V, A : les voies °C ne sont pas proposées). Le titre de l'annexe est repris en
   tête de chaque page avec « page 2 / 3 ». « Générer l'annexe PDF » : un seul document ;
   en image : une image par page. Données de même nature (mA et A) exprimées dans la même
-  unité sur toute l'annexe (données intactes, conversion indiquée en bas de page).
+  unité sur toute l'annexe (données intactes, conversion indiquée en bas de page). Case
+  « Courbes centrées, même amplitude d'axe » (cochée) : chaque courbe au milieu de son graphe,
+  avec la même hauteur d'axe et les mêmes graduations dans tous les graphes.
+• Annexe automatique depuis un dossier : rangez les fichiers dans un dossier, un sous-dossier
+  par axe (« Axe X », « Axe Y », « Axe Z »). Un graphe par fichier, titré « date — axe —
+  spécimen », une nouvelle page pour chaque axe. Date lue dans le nom des dossiers (24-12-2026,
+  2026-12-24, 20261224…), sinon des fichiers, sinon dans la mesure. Noms des spécimens : un par
+  ligne, dans l'ordre des fichiers de chaque axe. L'annexe s'ouvre ensuite dans la fenêtre
+  Multi-graphes A4 / Annexe PDF pour vérifier et générer le PDF.
 • Rapport PDF pour le client : synthèse (fichiers sources, appareils, périodes, base de
   temps), statistiques par voie sur la période affichée (min, max, moyenne,
   écart-type, points modifiés), graphique et journal des traitements.
@@ -443,7 +451,14 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   The appendix title is repeated at the top of each page with “page 2 / 3”. “Generate the PDF
   appendix”: a single document; as images: one image per page. Data of the same kind (mA and
   A) shown in the same unit across the appendix (data unchanged, conversion noted at the
-  bottom of the page).
+  bottom of the page). “Centered curves, same axis span” box (ticked): each curve in the middle
+  of its graph, with the same axis height and ticks in every graph.
+• Automatic appendix from a folder: put the files in a folder, one subfolder per axis (“Axe X”,
+  “Axe Y”, “Axe Z”). One graph per file, titled “date — axis — specimen”, a new page for each
+  axis. Date read from the folder names (24-12-2026, 2026-12-24, 20261224…), otherwise the file
+  names, otherwise the measurement. Specimen names: one per line, in the order of each axis's
+  files. The appendix then opens in the A4 multi-graphs / PDF appendix window to check it and
+  generate the PDF.
 • PDF report for the customer: summary (source files, devices, periods, time base),
   per-channel statistics over the period shown (min, max, mean, standard deviation,
   modified points), chart and processing log.

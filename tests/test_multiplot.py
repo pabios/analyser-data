@@ -152,7 +152,7 @@ def test_same_unit_same_scale_in_every_graph(session):
     from analyser_data.multiplot import MultiPlot
 
     i1, i2, u, t = key_of(session, "I1"), key_of(session, "I2"), key_of(session, "U"), key_of(session, "T")
-    layout = MultiLayout([Panel("A", [i1, u]), Panel("B", [i2]), Panel("C", [t, i2])])
+    layout = MultiLayout([Panel("A", [i1, u]), Panel("B", [i2]), Panel("C", [t, i2])], centered=False)
     plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
     plot.draw(session, layout)
     current = [a for axes in plot.axes_by_panel for a in axes if a.get_ylabel() == "Courant (A)"]
@@ -255,7 +255,7 @@ def test_same_scale_on_every_page(session):
     from analyser_data.multiplot import MultiPlot
 
     i1, i2 = key_of(session, "I1"), key_of(session, "I2")
-    layout = MultiLayout([Panel("A", [i1]), Panel("B", [i2])], per_page=1)
+    layout = MultiLayout([Panel("A", [i1]), Panel("B", [i2])], per_page=1, centered=False)
     limits = []
     for page in range(2):
         plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
@@ -286,3 +286,27 @@ def test_same_nature_same_unit(session):
     layout.same_units = False
     plot.draw(session, layout)
     assert len(plot.axes_by_panel[0]) == 2  # A et mA : deux axes
+
+
+def test_curves_centered_with_identical_axes(session):
+    """Retour #22 : axes toujours les mêmes (même amplitude, même pas) et courbes centrées."""
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    i1, i2, u = key_of(session, "I1"), key_of(session, "I2"), key_of(session, "U")
+    layout = MultiLayout([Panel("A", [i1]), Panel("B", [i2]), Panel("C", [u]), Panel("D", [i1])], per_page=2)
+    axes = []
+    for page in range(2):
+        plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+        plot.draw(session, layout, page=page)
+        axes += [(plot.axes_by_panel[k][0].get_ylim(), plot.axes_by_panel[k][0].yaxis.get_major_locator())
+                 for k in range(len(plot.axes_by_panel))]
+    current = [axes[0], axes[1], axes[3]]  # A, B, D : courant ; C : tension
+    spans = {round(hi - lo, 9) for (lo, hi), _l in current}
+    assert len(spans) == 1  # même amplitude d'axe, sur toutes les pages
+    steps = {round(loc._edge.step, 9) for _r, loc in current}
+    assert len(steps) == 1  # mêmes graduations
+    (lo, hi), _l = axes[1]  # I2 constant à 1,2 A : au milieu de son graphe
+    assert (lo + hi) / 2 == pytest.approx(1.2)
+    (lo, hi), _l = axes[0]  # I1 de 2,50 à 2,59 A : centré
+    assert (lo + hi) / 2 == pytest.approx(2.545)
