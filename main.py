@@ -1,4 +1,4 @@
-"""Analyser DATA — point d'entrée.
+"""PTVC — point d'entrée.
 
 Dans Spyder : ouvrir ce fichier puis appuyer sur F5 (Exécuter).
 En ligne de commande : python main.py

@@ -1,7 +1,7 @@
-"""Interface graphique Tkinter d'Analyser DATA (thème : ``theme.py``, inspiré de shadcn/ui).
+"""Interface graphique Tkinter de PTVC (thème : ``theme.py``, inspiré de shadcn/ui).
 
 Disposition :
-    ┌ en-tête : Analyser DATA · version ················ Aide · Réinitialiser · Exporter · Ouvrir ┐
+    ┌ en-tête : PTVC · version ························ Aide · Réinitialiser · Exporter · Ouvrir ┐
     │ panneau latéral (cartes)          │ carte « Graphique » : courbes + barre de zoom         │
     │  - Voies de mesure                │                                                       │
     │  - Nettoyage                      │                                                       │
@@ -53,7 +53,7 @@ from .session import (EXPORT_STEPS, TEMPERATURE_OFFSET_RANGE, TEMPERATURE_OFFSET
 from .theme import C, CheckImages, ScrollFrame, apply_theme, bordered, card, separator
 from .i18n import _, get_language, get_setting, load_language, set_language, set_setting
 
-APP_TITLE = "Analyser DATA — MultiPlotter pour bancs d'essai"
+APP_TITLE = "PTVC — MultiPlotter"
 FILE_TYPES = [
     ("Fichiers de mesure", "*.csv *.txt *.dat *.tsv *.xlsx *.xlsm *.xls *.json *.parquet *.gbd *.GBD "
                            "*.CSV *.TXT *.DAT *.TSV *.XLSX *.XLS *.JSON"),
@@ -165,7 +165,6 @@ class AnalyserDataApp:
         logo.pack(side=tk.LEFT, padx=(0, 10))
         ttk.Label(brand, text=APP_NAME, style="Brand.TLabel").pack(side=tk.LEFT)
         ttk.Label(brand, text=_("v") + __version__, style="Badge.TLabel").pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Label(brand, text=_("Mesures de bancs d'essai"), style="Muted.Card.TLabel").pack(side=tk.LEFT, padx=(12, 0))
 
         actions = ttk.Frame(inner, style="Card.TFrame")
         actions.pack(side=tk.RIGHT)

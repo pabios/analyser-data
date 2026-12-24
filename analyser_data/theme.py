@@ -1,4 +1,4 @@
-"""Thème visuel d'Analyser DATA, inspiré de shadcn/ui : palette zinc, cartes, boutons.
+"""Thème visuel de PTVC, inspiré de shadcn/ui : palette zinc, cartes, boutons.
 
 Tkinter pur (aucune dépendance en plus) : un style ``ttk`` « clam » entièrement
 reconfiguré, et quelques composants (carte, case à cocher dessinée, zone défilante).

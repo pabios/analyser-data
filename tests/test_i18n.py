@@ -69,10 +69,10 @@ def test_language_kept_from_old_cleantrace_config(tmp_path, monkeypatch):
 
 
 def test_old_name_is_gone_from_the_interface():
-    """Issue #5 : « Analyser DATA » partout ; « CleanTrace » seulement dans les notes d'historique."""
+    """Issues #5 et #22 : « PTVC » partout ; « CleanTrace » seulement dans les notes d'historique."""
     from analyser_data import APP_NAME
 
-    assert APP_NAME == "Analyser DATA"
+    assert APP_NAME == "PTVC"
     for path in SOURCES:
         for line in path.read_text(encoding="utf-8").splitlines():
             if "CleanTrace" in line:

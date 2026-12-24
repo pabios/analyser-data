@@ -849,7 +849,7 @@ def main():
     bottom = widget.winfo_rooty() + widget.winfo_height()
     assert right <= root.winfo_rootx() + root.winfo_width() and bottom <= root.winfo_rooty() + root.winfo_height(), \
         ("graphique plus grand que la fenêtre (effet zoom)", widget.winfo_width(), widget.winfo_height())
-    assert "MultiPlotter for test benches" in root.title(), root.title()
+    assert root.title().startswith("PTVC — MultiPlotter") and "bench" not in root.title(), root.title()
     assert tuple(round(v, 6) for v in gui.plot.current_view()) == (5, 25), gui.plot.current_view()
     gui.canvas.draw()
     renderer = gui.figure.canvas.get_renderer()
@@ -870,7 +870,7 @@ def main():
     dialog.destroy()
     gui.set_language("fr")
     pump(root)
-    assert "bancs d'essai" in root.title()
+    assert root.title().startswith("PTVC") and "banc" not in root.title().lower()
     print("langues : FR -> EN -> FR OK")
 
     if len(sys.argv) > 2:  # gros fichier : indicateur de chargement + temps total

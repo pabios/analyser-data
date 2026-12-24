@@ -1,6 +1,6 @@
-# Analyser DATA
+# PTVC
 
-Analyser et nettoyer les mesures de bancs d'essai **sans déformer le signal**.
+Analyser et nettoyer les mesures d'essai **sans déformer le signal**.
 Application Python (Tkinter + Matplotlib) qui se lance avec **F5 dans Spyder**.
 
 *Anciennement « CleanTrace ».*
@@ -106,8 +106,9 @@ python main.py
      **simple** (V, A), titre de l'annexe en tête de chaque page, un seul PDF (ou une image par
      page). Les données de même nature sont mises dans la même unité (mA et A -> A), et les
      courbes sont centrées avec la même amplitude d'axe dans tous les graphes ;
-   - **Mise en forme rapport d'essai** : cadre, cartouche (titre, date, axe, spécimen, page),
-     figures numérotées, graphes encadrés, axe du temps sous chaque graphe ;
+   - **Mise en forme rapport d'essai** : cadre, cartouche (titre, date, axe, spécimen),
+     figures numérotées, graphes encadrés sur toute la largeur, légende au-dessus de chaque
+     graphe, axe du temps sous chaque graphe, sans numéro de page ni nom du logiciel ;
    - **Annexe automatique depuis un dossier** : un sous-dossier par axe (Axe X, Y, Z), une
      page par spécimen titrée « date — axe — spécimen » (date lue dans le nom des dossiers,
      noms des spécimens saisis), avec un graphe Température, un graphe Tension et un graphe

@@ -128,8 +128,12 @@ def test_report_style_header_figures_and_time_axis_on_every_graph(folder):
     fig.canvas.draw()
     assert fig._suptitle is None
     texts = plot.header_texts
-    assert "Annexe vibrations" in texts and "24/12/2026" in texts and "Axe Y" in texts and "S1" in texts
-    assert "4 / 9" in texts
+    assert "Annexe vibrations" in texts and "24/12/2026" in texts and "Y" in texts and "S1" in texts
+    # Retour #22 : ni numéro de page ni nom du logiciel sur les pages ; pas de répétition
+    from analyser_data import APP_NAME
+    every = texts + [t.get_text() for t in fig.texts]
+    assert not any("/ 9" in t or APP_NAME in t or "Page" in t for t in every), every
+    assert "Axe Y" not in texts
     assert [a.get_title(loc="left") for a in plot.panel_axes] == [
         "Figure 10 — Température", "Figure 11 — Tension", "Figure 12 — Courant"]
     for ax in plot.panel_axes:
@@ -164,3 +168,33 @@ def test_example_folder_gives_one_page_per_axis():
     assert len(layout.pages()) == 9  # une page par spécimen
     assert layout.panels[12].page_title == "24/12/2026 — Axe Y — S2"
     assert [p.title for p in layout.panels[12:15]] == ["Température", "Tension", "Courant"]
+
+
+def test_header_without_repetition():
+    from analyser_data.multiplot import page_fields, strip_date
+
+    assert page_fields("24/12/2026 — Axe Z — Spécimen 2") == [("Date", "24/12/2026"), ("Axe", "Z"), ("Spécimen", "2")]
+    assert page_fields("24/12/2026 — Axe Z — Éprouvette 7")[2] == ("Spécimen", "Éprouvette 7")
+    assert strip_date("Annexe — Essai vibrations 24-12-2026") == "Annexe — Essai vibrations"
+    assert strip_date("Vibrations 2026-12-24") == "Vibrations"
+    assert strip_date("Essai 12") == "Essai 12"
+
+
+def test_legend_above_each_graph(folder):
+    """Retour #22 : légende au-dessus du graphe (pas de colonne blanche à droite)."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import A4_SIZES, MultiPlot
+
+    session, layout = _annex(folder, ["S1"], "combined")
+    fig = Figure(figsize=A4_SIZES["landscape"])
+    FigureCanvasAgg(fig)
+    plot = MultiPlot(fig)
+    plot.draw(session, layout)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in plot.panel_axes:
+        box = ax.get_legend().get_window_extent(renderer)
+        frame = ax.get_window_extent(renderer)
+        assert box.y0 >= frame.y1 - 1 and box.x1 <= frame.x1 + 2  # au-dessus, sans dépasser à droite
+        assert frame.width > 0.85 * fig.bbox.width  # le graphe prend presque toute la largeur

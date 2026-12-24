@@ -2,10 +2,9 @@
 
 EN = {
     # --- application
-    "Analyser DATA — MultiPlotter pour bancs d'essai": "Analyser DATA — MultiPlotter for test benches",
+    "PTVC — MultiPlotter": "PTVC — MultiPlotter",
     "Prêt. Ouvrez un ou plusieurs fichiers de mesure.": "Ready. Open one or more measurement files.",
     "Langue : français.": "Language: English.",
-    "Mesures de bancs d'essai": "Test bench measurements",
     "Aide": "Help",
     "Journal": "Log",
     "Réinitialiser": "Reset",

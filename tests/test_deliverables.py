@@ -93,7 +93,7 @@ def test_report_and_image(session, tmp_path):
 
 
 def test_exports_mention_the_application_name(tmp_path):
-    """Issue #5 : le rapport PDF et les images mentionnent « Analyser DATA »."""
+    """Issue #5 : le rapport PDF et les images mentionnent le nom du logiciel (PTVC, issue #22)."""
     from analyser_data import APP_NAME
     from analyser_data.report import _plot_figure, build_report
 

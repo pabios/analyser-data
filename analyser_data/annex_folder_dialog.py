@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 
 from .annex_folder import build_layout, format_date, scan_folder
 from .i18n import _
-from .multiplot import ORIENTATIONS, TEST_TYPES
+from .multiplot import ORIENTATIONS, TEST_TYPES, strip_date
 from .theme import C, card
 
 
@@ -48,7 +48,8 @@ class AnnexFolderDialog(tk.Toplevel):
         form = ttk.Frame(body)
         form.pack(fill=tk.X, pady=(10, 0))
         ttk.Label(form, text=_("Titre de l'annexe")).grid(row=0, column=0, sticky=tk.W)
-        self.title_var = tk.StringVar(value=_("Annexe — {}").format(self.folder.name))
+        # Sans la date du dossier : elle est déjà dans la case DATE du cartouche (retour #22)
+        self.title_var = tk.StringVar(value=_("Annexe — {}").format(strip_date(self.folder.name)))
         ttk.Entry(form, textvariable=self.title_var, width=48).grid(row=1, column=0, columnspan=2, sticky=tk.EW)
         ttk.Label(form, text=_("Type d'essai")).grid(row=2, column=0, sticky=tk.W, pady=(8, 0))
         ttk.Label(form, text=_("Orientation")).grid(row=2, column=1, sticky=tk.W, pady=(8, 0), padx=(12, 0))

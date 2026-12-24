@@ -25,7 +25,6 @@ from dataclasses import replace
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, MaxNLocator
-from matplotlib.transforms import offset_copy
 
 from . import APP_NAME, __version__
 from .channels import (CURRENT, HUMIDITY, QUANTITY_NAMES, TEMPERATURE, VOLTAGE, compatible_units,
@@ -134,7 +133,25 @@ REPORT_GRID = "#d4d4d4"
 REPORT_MINOR = "#ececec"
 REPORT_HEAD = "#eef1f5"
 HEADER_IN = 0.78  # hauteur du cartouche (pouces)
+LEGEND_COLUMNS = 4  # légende au-dessus de chaque graphe : 4 voies par ligne au plus
 PAGE_MARGIN = 0.012  # cadre de page (fraction de la page)
+
+
+def _without_label(value: str, label: str) -> str:
+    """« Axe Z » sous la case AXE -> « Z » ; « Spécimen 2 » sous SPÉCIMEN -> « 2 » (retour #22 :
+    pas de répétition dans le cartouche)."""
+    head = label.lower() + " "
+    return value[len(head):].strip() if value.lower().startswith(head) and value[len(head):].strip() else value
+
+
+_DATE_IN_TITLE = re.compile(r"\s*[-—–(]?\s*(?<!\d)(\d{1,2}[-_./]\d{1,2}[-_./](19|20)\d\d|(19|20)\d\d[-_./]\d{1,2}"
+                            r"[-_./]\d{1,2})(?!\d)\s*\)?")
+
+
+def strip_date(title: str) -> str:
+    """Titre sans la date (déjà dans la case DATE du cartouche) : « Essai vibrations 24-12-2026 »
+    -> « Essai vibrations »."""
+    return _DATE_IN_TITLE.sub(" ", title).strip(" -—–_") or title
 
 
 def page_fields(page_title: str) -> List[Tuple[str, str]]:
@@ -142,7 +159,8 @@ def page_fields(page_title: str) -> List[Tuple[str, str]]:
     sinon une seule case « Objet »."""
     parts = [p.strip() for p in page_title.split("—")] if page_title else []
     if len(parts) == 3 and re.match(r"^\d{2}/\d{2}/\d{4}$", parts[0]):
-        return [(_("Date"), parts[0]), (_("Axe"), parts[1]), (_("Spécimen"), parts[2])]
+        return [(_("Date"), parts[0]), (_("Axe"), _without_label(parts[1], _("Axe"))),
+                (_("Spécimen"), _without_label(parts[2], _("Spécimen")))]
     return [(_("Objet"), page_title)] if page_title else []
 
 
@@ -382,12 +400,7 @@ class MultiPlot:
             self._draw_page_frame(layout)
             fig.canvas.draw_idle()
             return
-        fig.text(0.995, 0.003, "{} v{}".format(APP_NAME, __version__), fontsize=6.5, color=C["muted_fg"],
-                 ha="right", va="bottom")
-        footer = []
-        if self.page_count > 1:
-            footer.append(_("{} — page {} / {}").format(layout.title, self.page + 1, self.page_count)
-                          if layout.title else _("Page {} / {}").format(self.page + 1, self.page_count))
+        footer = []  # retour #22 : ni numéro de page ni nom du logiciel sur les pages de l'annexe
         if self.unit_notes:
             footer.append(_("Unités harmonisées : {}").format(", ".join(self.unit_notes)))
         if footer:
@@ -413,12 +426,17 @@ class MultiPlot:
             item = head.text(x, y, value, va="center", clip_on=True, color=kw.pop("color", REPORT_INK), **kw)
             self.header_texts.append(item.get_text())
 
+        cells = page_fields(page_title)
+        title = layout.title or _("Annexe")
+        if cells and cells[0][0] == _("Date"):
+            title = strip_date(title)  # date déjà dans la case DATE
+        if not cells:  # pas de cases : le titre occupe tout le cartouche
+            box(0, 0, 1, 1, REPORT_HEAD)
+            text(0.012, 0.5, title, fontsize=size + 1.5, fontweight="bold")
+            return
         box(0, 0.5, 1, 0.5, REPORT_HEAD)
-        text(0.012, 0.75, layout.title or _("Annexe"), fontsize=size + 1.5, fontweight="bold")
-        text(0.988, 0.75, "{} v{}".format(APP_NAME, __version__), fontsize=size - 2.5, ha="right",
-             color=REPORT_SOFT)
-        cells = page_fields(page_title) + [(_("Page"), "{} / {}".format(self.page + 1, self.page_count))]
-        widths = [0.22, 0.22, 0.42, 0.14] if len(cells) == 4 else [0.86, 0.14]
+        text(0.012, 0.75, title, fontsize=size + 1.5, fontweight="bold")
+        widths = [0.25, 0.25, 0.5] if len(cells) == 3 else [1.0]
         x = 0.0
         for (label, value), w in zip(cells, widths):
             box(x, 0, w, 0.5)
@@ -427,20 +445,17 @@ class MultiPlot:
             x += w
 
     def _draw_page_frame(self, layout: MultiLayout) -> None:
-        """Cadre de page et pied de page (logiciel, unités harmonisées, date d'édition)."""
-        from datetime import datetime
+        """Cadre de page ; en pied de page, seulement les unités harmonisées s'il y en a (retour #22 :
+        ni numéro de page ni nom du logiciel sur les pages de l'annexe)."""
         from matplotlib.patches import Rectangle
 
         fig = self.figure
         m = PAGE_MARGIN
         fig.patches.append(Rectangle((m * 0.5, m * 0.5), 1 - m, 1 - m, transform=fig.transFigure, fill=False,
                                      edgecolor=REPORT_INK, linewidth=0.9, zorder=-1))
-        left = _("Édité le {} avec {} v{}").format(datetime.now().strftime("%d/%m/%Y"), APP_NAME, __version__)
         if self.unit_notes:
-            left += "   ·   " + _("Unités harmonisées : {}").format(", ".join(self.unit_notes))
-        fig.text(m, m * 0.5 + 0.002, left, fontsize=6.5, color=REPORT_SOFT, ha="left", va="bottom")
-        fig.text(1 - m, m * 0.5 + 0.002, _("Page {} / {}").format(self.page + 1, self.page_count), fontsize=6.5,
-                 color=REPORT_SOFT, ha="right", va="bottom")
+            fig.text(m, m * 0.5 + 0.002, _("Unités harmonisées : {}").format(", ".join(self.unit_notes)),
+                     fontsize=6.5, color=REPORT_SOFT, ha="left", va="bottom")
 
     def _draw_panel(self, ax, series, palette, settings, fonts, legend_rows) -> list:
         from .theme import C
@@ -513,16 +528,13 @@ class MultiPlot:
             if len(groups) == 1:
                 ax.tick_params(axis="y", which="both", right=True)
                 ax.tick_params(axis="x", which="both", top=True)
-        # Légende du graphe, à droite des axes Y supplémentaires : jamais sur les courbes (issue #6)
-        right = 0 if len(groups) == 1 else RIGHT_AXIS_STEP * (len(groups) - 1) + 6
-        anchor = offset_copy(ax.transAxes, fig=ax.figure, x=right + 4, y=0, units="points")
-        ncol = math.ceil(len(handles) / legend_rows)
-        legend = ax.legend(handles, [h.get_label() for h in handles], loc="upper left", bbox_to_anchor=(1, 1),
-                           bbox_transform=anchor, ncol=ncol, fontsize=fonts["legend"], framealpha=0.95,
-                           borderaxespad=0.0, handlelength=1.6, columnspacing=1.0)
-        frame = legend.get_frame()
-        frame.set_edgecolor(C["border"])
-        frame.set_linewidth(0.6)
+        # Légende au-dessus du graphe, sur la ligne de son titre, alignée à droite (retour #22 :
+        # pas de colonne blanche à droite, le graphe prend toute la largeur) ; jamais sur les courbes
+        ncol = min(len(handles), LEGEND_COLUMNS)
+        legend = ax.legend(handles, [h.get_label() for h in handles], loc="lower right",
+                           bbox_to_anchor=(1, 1.01), bbox_transform=ax.transAxes, ncol=ncol,
+                           fontsize=fonts["legend"], frameon=False, borderaxespad=0.0, borderpad=0.1,
+                           handlelength=1.6, columnspacing=1.2, handletextpad=0.5)
         for text in legend.get_texts():
             text.set_color(C["fg_soft"])
         for a in axes:

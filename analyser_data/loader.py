@@ -873,7 +873,7 @@ def write_anonymized_extract(path, out_path, head_lines: int = 60, tail_lines: i
     return out_path
 
 
-_ANONYMIZED_NOTE = ("# Extrait anonymisé par Analyser DATA : valeurs de mesure remplacées par des nombres aléatoires "
+_ANONYMIZED_NOTE = ("# Extrait anonymisé par PTVC : valeurs de mesure remplacées par des nombres aléatoires "
                     "de même écriture ; en-têtes, dates, heures et colonne temps conservés.\n")
 
 
