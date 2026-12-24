@@ -68,6 +68,7 @@ class MultiLayout:
     test_type: str = "free"  # TEST_TYPES (issue #22)
     per_page: int = 0  # graphes par page ; 0 : automatique (3 en paysage, 4 en portrait)
     centered: bool = True  # courbes centrées dans chaque graphe, même amplitude d'axe partout (retour #22)
+    report_style: bool = True  # mise en forme de rapport d'essai : cadre, cartouche, figures numérotées (#22)
 
     def allows(self, quantity: str) -> bool:
         """Grandeur admise par le type d'essai (combiné : °C, V, A ; simple : V, A)."""
@@ -124,6 +125,25 @@ def grid_shape(count: int, orientation: str) -> Tuple[int, int]:
     limit = 3 if orientation == "landscape" else 4
     cols = 1 if count <= limit else 2
     return math.ceil(count / cols), cols
+
+
+# Mise en forme « rapport d'essai » (retour #22) : encre noire, traits fins, fond blanc
+REPORT_INK = "#111111"
+REPORT_SOFT = "#444444"
+REPORT_GRID = "#d4d4d4"
+REPORT_MINOR = "#ececec"
+REPORT_HEAD = "#eef1f5"
+HEADER_IN = 0.78  # hauteur du cartouche (pouces)
+PAGE_MARGIN = 0.012  # cadre de page (fraction de la page)
+
+
+def page_fields(page_title: str) -> List[Tuple[str, str]]:
+    """Cases du cartouche : « 24/12/2026 — Axe X — Spécimen A » -> Date / Axe / Spécimen ;
+    sinon une seule case « Objet »."""
+    parts = [p.strip() for p in page_title.split("—")] if page_title else []
+    if len(parts) == 3 and re.match(r"^\d{2}/\d{2}/\d{4}$", parts[0]):
+        return [(_("Date"), parts[0]), (_("Axe"), parts[1]), (_("Spécimen"), parts[2])]
+    return [(_("Objet"), page_title)] if page_title else []
 
 
 def font_sizes(rows: int, cols: int) -> Dict[str, float]:
@@ -300,10 +320,21 @@ class MultiPlot:
         x_range = _x_range(all_series.values(), self.time_offset_min)
 
         page_title = next((p.page_title for p in panels if p.page_title), "")
-        heading = "\n".join(part for part in (layout.title, page_title) if part)
-        if heading:
-            fig.suptitle(heading, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
-        grid = fig.add_gridspec(rows, cols)
+        self.report_style = layout.report_style
+        self.header_texts = []
+        if layout.report_style:
+            fig.set_facecolor("white")
+            usable = fig.get_figheight() * (1 - 2 * PAGE_MARGIN) - 0.55
+            ratio = HEADER_IN / max(0.5, (usable - HEADER_IN) / rows)
+            grid = fig.add_gridspec(rows + 1, cols, height_ratios=[ratio] + [1] * rows)
+            head = fig.add_subplot(grid[0, :])
+            self._draw_header(head, layout, page_title, fonts)
+            grid = grid[1:, :].subgridspec(rows, cols)
+        else:
+            heading = "\n".join(part for part in (layout.title, page_title) if part)
+            if heading:
+                fig.suptitle(heading, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
+            grid = fig.add_gridspec(rows, cols)
         first = None
         bottom_row = {c: max(i // cols for i in range(len(panels)) if i % cols == c) for c in range(cols)}
         for i, panel in enumerate(panels):
@@ -316,13 +347,18 @@ class MultiPlot:
             for a in axes:
                 a._panel_index = pages[self.page][i] if i < len(pages[self.page]) else -1
             self.axes_by_panel.append(axes)
-            if panel.title:
+            number = (pages[self.page][i] if i < len(pages[self.page]) else i) + 1
+            if layout.report_style:
+                ax.set_title(_("Figure {} — {}").format(number, panel.title) if panel.title
+                             else _("Figure {}").format(number), loc="left", fontsize=fonts["title"],
+                             fontweight="bold", color=REPORT_INK)
+            elif panel.title:
                 ax.set_title(panel.title, loc="left", fontsize=fonts["title"], fontweight="bold", color=C["fg"])
-            if r == bottom_row[c]:
-                ax.set_xlabel(_("Avancement (% de la durée de chaque fichier)") if self.percent_axis
-                              else _("Temps (H:MM:SS)"), fontsize=fonts["label"], color=C["fg_soft"])
-            else:
-                ax.tick_params(axis="x", labelbottom=False)
+            # Retour #22 : axe des abscisses (graduations et titre) sous chaque graphe
+            ax.tick_params(axis="x", labelbottom=True)
+            ax.set_xlabel(_("Avancement (% de la durée de chaque fichier)") if self.percent_axis
+                          else _("Temps (H:MM:SS)"), fontsize=fonts["label"],
+                          color=REPORT_SOFT if layout.report_style else C["fg_soft"])
         if first is not None:
             if self.percent_axis:
                 first.xaxis.set_major_formatter(FuncFormatter(lambda v, _pos=None: _("{:g} %").format(round(v, 1))))
@@ -342,6 +378,10 @@ class MultiPlot:
             if layout.same_scales:
                 self._share_scales(settings)
             first.callbacks.connect("xlim_changed", lambda _ax: self.refresh())
+        if layout.report_style:
+            self._draw_page_frame(layout)
+            fig.canvas.draw_idle()
+            return
         fig.text(0.995, 0.003, "{} v{}".format(APP_NAME, __version__), fontsize=6.5, color=C["muted_fg"],
                  ha="right", va="bottom")
         footer = []
@@ -355,11 +395,64 @@ class MultiPlot:
                      va="bottom", wrap=True)
         fig.canvas.draw_idle()
 
+    def _draw_header(self, head, layout: MultiLayout, page_title: str, fonts) -> None:
+        """Cartouche du rapport d'essai : titre de l'annexe sur toute la largeur, puis les cases
+        Date / Axe / Spécimen (ou Objet) et Page i / n."""
+        from matplotlib.patches import Rectangle
+
+        head.set_axis_off()
+        head.set_xlim(0, 1)
+        head.set_ylim(0, 1)
+        size = fonts["title"]
+
+        def box(x, y, w, h, fill="white"):
+            head.add_patch(Rectangle((x, y), w, h, facecolor=fill, edgecolor=REPORT_INK, linewidth=0.8,
+                                     clip_on=False))
+
+        def text(x, y, value, **kw):
+            item = head.text(x, y, value, va="center", clip_on=True, color=kw.pop("color", REPORT_INK), **kw)
+            self.header_texts.append(item.get_text())
+
+        box(0, 0.5, 1, 0.5, REPORT_HEAD)
+        text(0.012, 0.75, layout.title or _("Annexe"), fontsize=size + 1.5, fontweight="bold")
+        text(0.988, 0.75, "{} v{}".format(APP_NAME, __version__), fontsize=size - 2.5, ha="right",
+             color=REPORT_SOFT)
+        cells = page_fields(page_title) + [(_("Page"), "{} / {}".format(self.page + 1, self.page_count))]
+        widths = [0.22, 0.22, 0.42, 0.14] if len(cells) == 4 else [0.86, 0.14]
+        x = 0.0
+        for (label, value), w in zip(cells, widths):
+            box(x, 0, w, 0.5)
+            text(x + 0.008, 0.36, label.upper(), fontsize=size - 3.5, color=REPORT_SOFT)
+            text(x + 0.008, 0.14, value, fontsize=size, fontweight="bold")
+            x += w
+
+    def _draw_page_frame(self, layout: MultiLayout) -> None:
+        """Cadre de page et pied de page (logiciel, unités harmonisées, date d'édition)."""
+        from datetime import datetime
+        from matplotlib.patches import Rectangle
+
+        fig = self.figure
+        m = PAGE_MARGIN
+        fig.patches.append(Rectangle((m * 0.5, m * 0.5), 1 - m, 1 - m, transform=fig.transFigure, fill=False,
+                                     edgecolor=REPORT_INK, linewidth=0.9, zorder=-1))
+        left = _("Édité le {} avec {} v{}").format(datetime.now().strftime("%d/%m/%Y"), APP_NAME, __version__)
+        if self.unit_notes:
+            left += "   ·   " + _("Unités harmonisées : {}").format(", ".join(self.unit_notes))
+        fig.text(m, m * 0.5 + 0.002, left, fontsize=6.5, color=REPORT_SOFT, ha="left", va="bottom")
+        fig.text(1 - m, m * 0.5 + 0.002, _("Page {} / {}").format(self.page + 1, self.page_count), fontsize=6.5,
+                 color=REPORT_SOFT, ha="right", va="bottom")
+
     def _draw_panel(self, ax, series, palette, settings, fonts, legend_rows) -> list:
         from .theme import C
 
-        ax.set_facecolor(C["card"])
-        ax.grid(True, color=C["muted"], linewidth=0.8)
+        report = getattr(self, "report_style", False)
+        ax.set_facecolor("white" if report else C["card"])
+        if report:  # graphe encadré, graduations vers l'intérieur, grille fine
+            ax.minorticks_on()
+            ax.grid(True, which="major", color=REPORT_GRID, linewidth=0.6)
+            ax.grid(True, which="minor", color=REPORT_MINOR, linewidth=0.4)
+        else:
+            ax.grid(True, color=C["muted"], linewidth=0.8)
         ax.set_axisbelow(True)
         ax.spines["top"].set_visible(False)
         if not series:
@@ -407,6 +500,19 @@ class MultiPlot:
             ax.spines["right"].set_visible(False)
         ax.tick_params(axis="x", labelsize=fonts["tick"], labelcolor=C["muted_fg"], length=3,
                        color=C["border_strong"])
+        if report:
+            for a in axes:
+                a.tick_params(which="both", direction="in", color=REPORT_INK)
+                a.tick_params(which="minor", length=2)
+                for side in ("left", "bottom", "right", "top"):
+                    a.spines[side].set_color(REPORT_INK)
+                    a.spines[side].set_linewidth(0.8)
+            ax.spines["top"].set_visible(True)
+            ax.spines["right"].set_visible(True)
+            ax.tick_params(axis="x", labelcolor=REPORT_INK)
+            if len(groups) == 1:
+                ax.tick_params(axis="y", which="both", right=True)
+                ax.tick_params(axis="x", which="both", top=True)
         # Légende du graphe, à droite des axes Y supplémentaires : jamais sur les courbes (issue #6)
         right = 0 if len(groups) == 1 else RIGHT_AXIS_STEP * (len(groups) - 1) + 6
         anchor = offset_copy(ax.transAxes, fig=ax.figure, x=right + 4, y=0, units="points")

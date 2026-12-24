@@ -106,9 +106,36 @@ def test_page_title_drawn_under_annex_title(folder):
     from analyser_data.multiplot import A4_SIZES, MultiPlot
 
     session, layout = _annex(folder, ["S1"], "combined")
+    layout.report_style = False
     fig = Figure(figsize=A4_SIZES["landscape"])
     MultiPlot(fig).draw(session, layout, page=3)
     assert fig._suptitle.get_text() == "Annexe vibrations\n24/12/2026 — Axe Y — S1"
+
+
+def test_report_style_header_figures_and_time_axis_on_every_graph(folder):
+    """Retour #22 : mise en forme de rapport d'essai (cartouche Date / Axe / Spécimen / Page,
+    figures numérotées, graphes encadrés) et axe des abscisses sous chaque graphe."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import A4_SIZES, MultiPlot
+
+    session, layout = _annex(folder, ["S1"], "combined")
+    assert layout.report_style  # par défaut
+    fig = Figure(figsize=A4_SIZES["landscape"])
+    FigureCanvasAgg(fig)
+    plot = MultiPlot(fig)
+    plot.draw(session, layout, page=3)
+    fig.canvas.draw()
+    assert fig._suptitle is None
+    texts = plot.header_texts
+    assert "Annexe vibrations" in texts and "24/12/2026" in texts and "Axe Y" in texts and "S1" in texts
+    assert "4 / 9" in texts
+    assert [a.get_title(loc="left") for a in plot.panel_axes] == [
+        "Figure 10 — Température", "Figure 11 — Tension", "Figure 12 — Courant"]
+    for ax in plot.panel_axes:
+        assert ax.get_xlabel() == "Temps (H:MM:SS)"
+        assert any(t.get_text() for t in ax.get_xticklabels())  # graduations visibles sous chaque graphe
+        assert ax.spines["top"].get_visible() and ax.spines["right"].get_visible()  # graphe encadré
 
 
 def test_one_page_per_specimen_even_with_one_file_per_axis(folder):

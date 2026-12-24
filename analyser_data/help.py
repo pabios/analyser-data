@@ -417,6 +417,10 @@ Menu « Exporter » :
   unité sur toute l'annexe (données intactes, conversion indiquée en bas de page). Case
   « Courbes centrées, même amplitude d'axe » (cochée) : chaque courbe au milieu de son graphe,
   avec la même hauteur d'axe et les mêmes graduations dans tous les graphes.
+• Mise en forme rapport d'essai (cochée par défaut) : cadre de page, cartouche en tête (titre de
+  l'annexe, Date, Axe, Spécimen, Page i / n), figures numérotées (« Figure 1 — Température »),
+  graphes encadrés avec graduations et grille fine, axe du temps sous chaque graphe, pied de page
+  avec la date d'édition.
 • Annexe automatique depuis un dossier : rangez les fichiers dans un dossier, un sous-dossier
   par axe (« Axe X », « Axe Y », « Axe Z »). Une page par fichier (spécimen), titrée « date —
   axe — spécimen », avec un graphe par grandeur : Température, Tension, Courant (essai combiné)
@@ -454,6 +458,9 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   A) shown in the same unit across the appendix (data unchanged, conversion noted at the
   bottom of the page). “Centered curves, same axis span” box (ticked): each curve in the middle
   of its graph, with the same axis height and ticks in every graph.
+• Test report layout (ticked by default): page frame, title block at the top (appendix title,
+  Date, Axis, Specimen, Page i / n), numbered figures (“Figure 1 — Temperature”), framed graphs
+  with ticks and a fine grid, time axis under every graph, footer with the issue date.
 • Automatic appendix from a folder: put the files in a folder, one subfolder per axis (“Axe X”,
   “Axe Y”, “Axe Z”). One page per file (specimen), titled “date — axis — specimen”, with one
   graph per quantity: Temperature, Voltage, Current (combined test) or Voltage, Current (simple

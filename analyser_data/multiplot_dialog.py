@@ -110,6 +110,9 @@ class MultiPlotDialog(tk.Toplevel):
         ttk.Checkbutton(page, text=_("Même échelle Y par unité"),
                         variable=self.scales_var, style="Card.TCheckbutton",
                         command=self._on_scales).pack(anchor=tk.W, pady=(8, 0))
+        self.report_var = tk.BooleanVar(value=self.layout.report_style)
+        ttk.Checkbutton(page, text=_("Mise en forme rapport d'essai"), variable=self.report_var,
+                        style="Card.TCheckbutton", command=self._on_report).pack(anchor=tk.W, pady=(4, 0))
         self.centered_var = tk.BooleanVar(value=self.layout.centered)
         ttk.Checkbutton(page, text=_("Courbes centrées, même amplitude d'axe"),
                         variable=self.centered_var, style="Card.TCheckbutton",
@@ -238,6 +241,10 @@ class MultiPlotDialog(tk.Toplevel):
         self._read_panels()
         self.layout.per_page = int(value) if value.isdigit() else 0
         self._build_panels()  # page de chaque graphe
+        self.redraw()
+
+    def _on_report(self) -> None:
+        self.layout.report_style = bool(self.report_var.get())
         self.redraw()
 
     def _on_centered(self) -> None:

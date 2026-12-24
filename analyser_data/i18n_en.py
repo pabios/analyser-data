@@ -723,4 +723,13 @@ EN = {
     '{} : {} fichier(s)': '{}: {} file(s)',
     'Titre de la page': 'Page title',
     'Une page par fichier (spécimen), titrée « date — axe — spécimen », avec un graphe par grandeur : Température, Tension, Courant (essai combiné) ou Tension, Courant (essai simple). Date lue dans le nom des dossiers, sinon des fichiers.': 'One page per file (specimen), titled “date — axis — specimen”, with one graph per quantity: Temperature, Voltage, Current (combined test) or Voltage, Current (simple test). Date read from the folder names, otherwise the file names.',
+    "Mise en forme rapport d'essai": 'Test report layout',
+    'Date': 'Date',
+    'Axe': 'Axis',
+    'Spécimen': 'Specimen',
+    'Objet': 'Subject',
+    'Page': 'Page',
+    'Figure {} — {}': 'Figure {} — {}',
+    'Figure {}': 'Figure {}',
+    'Édité le {} avec {} v{}': 'Issued on {} with {} v{}',
 }

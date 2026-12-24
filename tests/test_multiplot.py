@@ -108,7 +108,7 @@ def test_one_y_axis_per_unit_and_titles(session):
     axes = plot.axes_by_panel[0]
     assert len(axes) == 3  # °C, V, A (les deux courants partagent leur axe)
     assert [a.get_ylabel() for a in axes] == ["Température (°C)", "Tension (V)", "Courant (A)"]
-    assert plot.panel_axes[0].get_title(loc="left") == "Suivi Électrique & Thermique"
+    assert plot.panel_axes[0].get_title(loc="left") == "Figure 1 — Suivi Électrique & Thermique"
     assert len(plot.panel_axes[0].get_legend().get_texts()) == 4
     assert len(plot.axes_by_panel[1]) == 1  # graphe sans voie : un message, pas d'erreur
 
@@ -224,7 +224,8 @@ def test_annex_spreads_graphs_over_pages(session, tmp_path, orientation, per_pag
         assert fits_in_page(fig)
     titles = [ax.get_title(loc="left") for fig in layout_figures(session, layout) for ax in fig.axes if
               ax.get_title(loc="left")]
-    assert titles == ["G{}".format(i + 1) for i in range(count)]  # titres saisis, dans l'ordre
+    # titres saisis, dans l'ordre, numérotés comme les figures d'un rapport d'essai
+    assert titles == ["Figure {} — G{}".format(i + 1, i + 1) for i in range(count)]
 
 
 def test_annex_images_one_per_page(session, tmp_path):
