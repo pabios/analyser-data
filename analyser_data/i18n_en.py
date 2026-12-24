@@ -732,6 +732,5 @@ EN = {
     'Figure {}': 'Figure {}',
     'Édité le {} avec {} v{}': 'Issued on {} with {} v{}',
     '{} :': '{}:',
-    'Courbe n°{} : {}': 'Curve no. {}: {}',
     'Courbe n°{}': 'Curve no. {}',
 }

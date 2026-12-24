@@ -369,7 +369,7 @@ class MultiPlot:
             self.axes_by_panel.append(axes)
             number = (pages[self.page][i] if i < len(pages[self.page]) else i) + 1
             if layout.report_style:
-                pass  # légende de figure « Courbe n°1 : Température » sous le graphe (plus bas)
+                pass  # légende de figure « Courbe n°1 » sous le graphe (plus bas)
             elif panel.title:
                 ax.set_title(panel.title, loc="left", fontsize=fonts["title"], fontweight="bold", color=C["fg"])
             # Retour #22 : axe des abscisses (graduations et titre) sous chaque graphe
@@ -378,10 +378,9 @@ class MultiPlot:
                           else _("Temps (H:MM:SS)"), fontsize=fonts["label"],
                           color=REPORT_SOFT if layout.report_style else C["fg_soft"])
             if layout.report_style:
-                # Retour #22 : « Courbe n°1 : Température » centré sous le graphe, comme la légende
-                # d'une figure dans un rapport d'essai (à la place du titre au-dessus)
-                caption = (_("Courbe n°{} : {}").format(number, panel.title) if panel.title
-                           else _("Courbe n°{}").format(number))
+                # Retour #22 : « Courbe n°1 » seul, centré sous le graphe, comme la légende d'une
+                # figure dans un rapport d'essai (à la place du titre au-dessus)
+                caption = _("Courbe n°{}").format(number)
                 ax.annotate(caption, xy=(0.5, 0), xycoords=ax.xaxis.label, xytext=(0, -3),
                             textcoords="offset points", ha="center", va="top", fontsize=fonts["title"],
                             fontweight="bold", color=REPORT_INK)

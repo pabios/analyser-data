@@ -135,8 +135,8 @@ def test_report_style_header_figures_and_time_axis_on_every_graph(folder):
     assert not any("/ 9" in t or APP_NAME in t or "Page" in t for t in every), every
     assert "Axe Y" not in texts
     assert "Axe : Y" in texts and "Date : 24/12/2026" in texts and "Spécimen : S1" in texts  # sur une ligne
-    # Retour #22 : « Courbe n°10 : Température » sous le graphe, plus de titre au-dessus
-    assert plot.captions == ["Courbe n°10 : Température", "Courbe n°11 : Tension", "Courbe n°12 : Courant"]
+    # Retour #22 : « Courbe n°10 » seul sous le graphe, plus de titre au-dessus
+    assert plot.captions == ["Courbe n°10", "Courbe n°11", "Courbe n°12"]
     assert not any(a.get_title(loc="left") for a in plot.panel_axes)
     # Température : « Température ambiante », sans numéro
     assert plot.panel_axes[0].get_legend().get_texts()[0].get_text() == "Température ambiante"
