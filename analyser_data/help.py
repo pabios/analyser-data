@@ -418,8 +418,9 @@ Menu « Exporter » :
   « Courbes centrées, même amplitude d'axe » (cochée) : chaque courbe au milieu de son graphe,
   avec la même hauteur d'axe et les mêmes graduations dans tous les graphes.
 • Annexe automatique depuis un dossier : rangez les fichiers dans un dossier, un sous-dossier
-  par axe (« Axe X », « Axe Y », « Axe Z »). Un graphe par fichier, titré « date — axe —
-  spécimen », une nouvelle page pour chaque axe. Date lue dans le nom des dossiers (24-12-2026,
+  par axe (« Axe X », « Axe Y », « Axe Z »). Une page par fichier (spécimen), titrée « date —
+  axe — spécimen », avec un graphe par grandeur : Température, Tension, Courant (essai combiné)
+  ou Tension, Courant (essai simple). Date lue dans le nom des dossiers (24-12-2026,
   2026-12-24, 20261224…), sinon des fichiers, sinon dans la mesure. Noms des spécimens : un par
   ligne, dans l'ordre des fichiers de chaque axe. L'annexe s'ouvre ensuite dans la fenêtre
   Multi-graphes A4 / Annexe PDF pour vérifier et générer le PDF.
@@ -454,8 +455,9 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   bottom of the page). “Centered curves, same axis span” box (ticked): each curve in the middle
   of its graph, with the same axis height and ticks in every graph.
 • Automatic appendix from a folder: put the files in a folder, one subfolder per axis (“Axe X”,
-  “Axe Y”, “Axe Z”). One graph per file, titled “date — axis — specimen”, a new page for each
-  axis. Date read from the folder names (24-12-2026, 2026-12-24, 20261224…), otherwise the file
+  “Axe Y”, “Axe Z”). One page per file (specimen), titled “date — axis — specimen”, with one
+  graph per quantity: Temperature, Voltage, Current (combined test) or Voltage, Current (simple
+  test). Date read from the folder names (24-12-2026, 2026-12-24, 20261224…), otherwise the file
   names, otherwise the measurement. Specimen names: one per line, in the order of each axis's
   files. The appendix then opens in the A4 multi-graphs / PDF appendix window to check it and
   generate the PDF.

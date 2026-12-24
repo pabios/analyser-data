@@ -106,9 +106,10 @@ python main.py
      **simple** (V, A), titre de l'annexe en tête de chaque page, un seul PDF (ou une image par
      page). Les données de même nature sont mises dans la même unité (mA et A -> A), et les
      courbes sont centrées avec la même amplitude d'axe dans tous les graphes ;
-   - **Annexe automatique depuis un dossier** : un sous-dossier par axe (Axe X, Y, Z), un
-     graphe par fichier titré « date — axe — spécimen » (date lue dans le nom des dossiers,
-     noms des spécimens saisis), une page par axe ;
+   - **Annexe automatique depuis un dossier** : un sous-dossier par axe (Axe X, Y, Z), une
+     page par spécimen titrée « date — axe — spécimen » (date lue dans le nom des dossiers,
+     noms des spécimens saisis), avec un graphe Température, un graphe Tension et un graphe
+     Courant (essai combiné) ou Tension et Courant (essai simple) ;
      exemple prêt à l'emploi : `exemples/annexe/Essai vibrations 24-12-2026` ;
    - **Rapport PDF pour le client** : fichiers sources, statistiques par voie, graphique,
      journal des traitements.

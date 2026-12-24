@@ -19,7 +19,7 @@ from matplotlib.figure import Figure
 from .export import Key, write_csv
 from .fft import format_frequency, format_period
 from .i18n import _
-from .plotting import decimate_indices, format_hms
+from .plotting import decimate_indices, format_hms, use_constrained_layout
 from .theme import C, card
 
 PERIODS = {"view": "Zone affichée (zoom)", "all": "Tout l'essai"}
@@ -93,7 +93,7 @@ class FftDialog(tk.Toplevel):
         outer, right = card(panes)
         outer.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.figure = Figure(figsize=(6.8, 4.2), dpi=100, facecolor=C["card"])
-        self.figure.set_layout_engine("constrained")
+        use_constrained_layout(self.figure)
         self.canvas = FigureCanvasTkAgg(self.figure, master=right)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         columns = ("voie", "pic", "periode", "amplitude", "moyenne", "points")

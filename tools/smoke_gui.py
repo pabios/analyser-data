@@ -811,9 +811,11 @@ def main():
     wait_idle(root, gui)
     multi = gui.multiplot_dialog
     assert multi is not None
-    titles = [p.title for p in gui.multi_layout.panels]
-    assert titles[0] == "24/12/2026 — Axe X — Spécimen A" and titles[-1] == "24/12/2026 — Axe Z — Spécimen B", titles
-    assert gui.multi_layout.pages() == [[0, 1], [2, 3], [4, 5]] and gui.session.time_mode == "zero"
+    lay = gui.multi_layout
+    heads = [lay.panels[page[0]].page_title for page in lay.pages()]
+    assert heads[0] == "24/12/2026 — Axe X — Spécimen A" and heads[-1] == "24/12/2026 — Axe Z — Spécimen B", heads
+    assert len(heads) == 6 and gui.session.time_mode == "zero"  # une page par spécimen
+    assert {p.title for p in lay.panels} <= {"Température", "Tension", "Courant"}, [p.title for p in lay.panels]
     pump(root)
     shot_window(multi, "53_annexe_automatique.png")
     multi.close()

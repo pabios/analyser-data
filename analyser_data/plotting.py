@@ -107,6 +107,36 @@ class PlotSettings:
             axis.min = axis.max = None
 
 
+def use_constrained_layout(fig, **pads) -> None:
+    """Mise en page « constrained » compatible avec les anciens Matplotlib (< 3.6, Anaconda
+    ancien du labo) : ``set_layout_engine`` / ``get_layout_engine`` n'y existent pas (retour #22)."""
+    try:
+        fig.set_layout_engine("constrained", **pads)
+    except AttributeError:  # Matplotlib < 3.6
+        fig.set_constrained_layout(True)
+        if pads:
+            try:
+                fig.set_constrained_layout_pads(**pads)
+            except (AttributeError, TypeError):
+                pass
+
+
+def set_page_margins(fig, rect) -> None:
+    """Marges d'impression d'une page A4 (rect en fraction de la page). Matplotlib < 3.6 n'a
+    pas de « rect » : on agrandit les marges intérieures de la mise en page à la place."""
+    get = getattr(fig, "get_layout_engine", None)
+    if get is None:  # Matplotlib < 3.6
+        try:
+            width, height = fig.get_size_inches()
+            fig.set_constrained_layout_pads(w_pad=rect[0] * width, h_pad=rect[1] * height)
+        except (AttributeError, TypeError):
+            pass
+        return
+    engine = get()
+    if hasattr(engine, "set") and "rect" in engine.get():
+        engine.set(rect=rect)
+
+
 def parse_hms(text: str) -> Optional[float]:
     """« H:MM:SS » ou « H:MM » (heures au-delà de 24 acceptées, signe « - » possible) -> minutes.
 

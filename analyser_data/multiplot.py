@@ -33,7 +33,8 @@ from .channels import (CURRENT, HUMIDITY, QUANTITY_NAMES, TEMPERATURE, VOLTAGE, 
 from .export import Key
 from .i18n import _
 from .plotting import (CurveStyle, PlotSeries, PlotSettings, TimeLocator, _Trace, _default_colors, _default_dash,
-                       axis_title, format_axis_time, format_hms, refresh_trace)
+                       axis_title, format_axis_time, format_hms, refresh_trace, set_page_margins,
+                       use_constrained_layout)
 
 A4_SIZES = {"landscape": (11.69, 8.27), "portrait": (8.27, 11.69)}  # pouces
 ORIENTATIONS = {"landscape": "Paysage", "portrait": "Portrait"}
@@ -51,7 +52,8 @@ class Panel:
     """Un graphe de la page : son titre et ses voies."""
     title: str = ""
     keys: List[Key] = field(default_factory=list)
-    new_page: bool = False  # commence une nouvelle page (annexe automatique : une page par axe)
+    new_page: bool = False  # commence une nouvelle page (annexe automatique : une page par spécimen)
+    page_title: str = ""  # titre de la page qu'il commence (« 24/12/2026 — Axe X — Spécimen A »)
 
 
 @dataclass
@@ -265,10 +267,7 @@ class MultiPlot:
 
         fig = self.figure
         fig.clear()
-        try:
-            fig.set_layout_engine("constrained", w_pad=0.08, h_pad=0.08, hspace=0.06, wspace=0.04)
-        except AttributeError:  # pragma: no cover - Matplotlib < 3.6
-            fig.set_constrained_layout(True)
+        use_constrained_layout(fig, w_pad=0.08, h_pad=0.08, hspace=0.06, wspace=0.04)
         self._traces = []
         self.panel_axes = []
         self.axes_by_panel = []
@@ -300,8 +299,10 @@ class MultiPlot:
         self.centered = layout.centered
         x_range = _x_range(all_series.values(), self.time_offset_min)
 
-        if layout.title:
-            fig.suptitle(layout.title, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
+        page_title = next((p.page_title for p in panels if p.page_title), "")
+        heading = "\n".join(part for part in (layout.title, page_title) if part)
+        if heading:
+            fig.suptitle(heading, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
         grid = fig.add_gridspec(rows, cols)
         first = None
         bottom_row = {c: max(i // cols for i in range(len(panels)) if i % cols == c) for c in range(cols)}
@@ -498,9 +499,7 @@ def layout_figure(session, layout: MultiLayout, view=None, settings=None, page: 
     fig = Figure(figsize=A4_SIZES.get(layout.orientation, A4_SIZES["landscape"]), facecolor="white")
     FigureCanvasAgg(fig)
     MultiPlot(fig).draw(session, layout, view, settings, page=page)
-    engine = fig.get_layout_engine()
-    if hasattr(engine, "set") and "rect" in engine.get():
-        engine.set(rect=(0.02, 0.025, 0.96, 0.955))  # marges d'impression
+    set_page_margins(fig, (0.02, 0.025, 0.96, 0.955))  # marges d'impression
     return fig
 
 

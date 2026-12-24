@@ -65,36 +65,60 @@ def test_specimen_names_and_titles():
     assert graph_title(None, "", "S1") == "S1"
 
 
-def test_build_annex_one_page_per_axis(folder, tmp_path):
+def _annex(folder, specimens, test_type, orientation="landscape"):
     groups = scan_folder(folder)
     session = Session()
     paths = [p for g in groups for p in g.files]
     loaded, errors = session.load_files(paths)
     assert not errors
     by_path = {m.path: m for m in loaded}
-    layout = build_layout(groups, {p: by_path[p] for p in paths}, ["Spécimen A", "Spécimen B"],
-                          "Annexe vibrations", "simple")
-    titles = [p.title for p in layout.panels]
-    assert titles[:3] == ["24/12/2026 — Axe X — Spécimen A", "24/12/2026 — Axe X — Spécimen B",
-                          "24/12/2026 — Axe X — essai_3"]  # 3e fichier : pas de nom donné
-    assert len(layout.panels) == 9
-    assert layout.pages() == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]  # une page par axe
-    # Essai simple : V et A seulement
-    for panel in layout.panels:
-        assert all(session.measurements[k[0]].channel(k[1]).unit in ("V", "A") for k in panel.keys)
-    (pdf,) = save_layout(session, layout, None, tmp_path / "annexe.pdf")
-    data = pdf.read_bytes()
-    assert data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") == 3
+    return session, build_layout(groups, {p: by_path[p] for p in paths}, specimens, "Annexe vibrations",
+                                 test_type, orientation)
 
 
-def test_new_page_per_axis_even_with_few_files(folder):
+def test_combined_test_one_page_per_specimen_with_t_v_i(folder, tmp_path):
+    """Retour #22 : une page par spécimen, graphes Température, Tension, Courant (essai combiné)."""
+    session, layout = _annex(folder, ["Spécimen A", "Spécimen B"], "combined")
+    assert len(layout.panels) == 27  # 9 fichiers × 3 grandeurs
+    assert layout.pages() == [[i, i + 1, i + 2] for i in range(0, 27, 3)]
+    assert [p.title for p in layout.panels[:3]] == ["Température", "Tension", "Courant"]
+    pages = [layout.panels[i[0]].page_title for i in layout.pages()]
+    assert pages[:3] == ["24/12/2026 — Axe X — Spécimen A", "24/12/2026 — Axe X — Spécimen B",
+                         "24/12/2026 — Axe X — essai_3"]  # 3e fichier : pas de nom donné
+    assert pages[3] == "24/12/2026 — Axe Y — Spécimen A"
+    units = [{session.measurements[k[0]].channel(k[1]).unit for k in p.keys} for p in layout.panels[:3]]
+    assert units == [{"°C"}, {"V"}, {"A"}]
+    paths = save_layout(session, layout, None, tmp_path / "annexe.pdf")
+    data = paths[0].read_bytes()
+    assert data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") == 9
+
+
+def test_simple_test_one_page_per_specimen_with_v_i(folder):
+    """Essai simple : Tension et Courant seulement, 2 graphes par page, même en portrait."""
+    session, layout = _annex(folder, [], "simple", "portrait")
+    assert len(layout.panels) == 18
+    assert [p.title for p in layout.panels[:2]] == ["Tension", "Courant"]
+    assert layout.pages() == [[i, i + 1] for i in range(0, 18, 2)]
+
+
+def test_page_title_drawn_under_annex_title(folder):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import A4_SIZES, MultiPlot
+
+    session, layout = _annex(folder, ["S1"], "combined")
+    fig = Figure(figsize=A4_SIZES["landscape"])
+    MultiPlot(fig).draw(session, layout, page=3)
+    assert fig._suptitle.get_text() == "Annexe vibrations\n24/12/2026 — Axe Y — S1"
+
+
+def test_one_page_per_specimen_even_with_one_file_per_axis(folder):
     groups = scan_folder(folder)
     for g in groups:
         del g.files[1:]
     session = Session()
     loaded, _errors = session.load_files([g.files[0] for g in groups])
     layout = build_layout(groups, {m.path: m for m in loaded}, [], "", "combined", "portrait")
-    assert layout.pages() == [[0], [1], [2]]
+    assert layout.pages() == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
 
 
 def test_example_folder_gives_one_page_per_axis():
@@ -110,5 +134,6 @@ def test_example_folder_gives_one_page_per_axis():
     assert not errors
     assert {ch.unit for m in loaded for ch in m.channels} == {"°C", "V", "A"}
     layout = build_layout(groups, {m.path: m for m in loaded}, ["S1", "S2", "S3"], "", "combined")
-    assert layout.pages() == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
-    assert layout.panels[4].title == "24/12/2026 — Axe Y — S2"
+    assert len(layout.pages()) == 9  # une page par spécimen
+    assert layout.panels[12].page_title == "24/12/2026 — Axe Y — S2"
+    assert [p.title for p in layout.panels[12:15]] == ["Température", "Tension", "Courant"]

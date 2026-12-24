@@ -412,7 +412,7 @@ class Session:
             if self.window is not None:
                 mask &= (x >= self.window[0] - 1e-9) & (x <= self.window[1] + 1e-9)
             if view is not None:
-                mask &= (x >= min(view)) & (x <= max(view))
+                mask &= (x >= min(view) - 1e-9) & (x <= max(view) + 1e-9)
             y = m.data[label].to_numpy(dtype=float, copy=True)
             negative = mask & (y < 0)
             count = int(negative.sum())

@@ -67,7 +67,7 @@ def test_steps_are_applied_to_every_axis():
     fig.canvas.draw()
     x = plot.axes[MAIN_AXIS].get_xticks()
     assert np.allclose(np.diff(x), 5.0) and np.allclose(x % 5.0, 0)
-    minor = plot.axes[MAIN_AXIS].xaxis.get_minorticklocs()
+    minor = np.asarray(plot.axes[MAIN_AXIS].xaxis.get_minorticklocs())
     assert np.allclose(np.minimum(minor % 5.0, 5.0 - minor % 5.0), 0)
     assert np.allclose(np.diff(plot.axes[MAIN_AXIS].get_yticks()), 2.0)
     assert np.allclose(np.diff(plot.axes[TEMPERATURE].get_yticks()), 0.5)

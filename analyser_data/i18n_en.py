@@ -720,6 +720,7 @@ EN = {
     "Noms des spécimens : un par ligne, dans l'ordre des fichiers de chaque axe (sinon le nom du fichier)": "Specimen names: one per line, in the order of each axis's files (otherwise the file name)",
     'Spécimen {}': 'Specimen {}',
     "Titre de l'annexe": 'Appendix title',
-    'Un graphe par fichier, titré « date — axe — spécimen », une nouvelle page pour chaque axe (sous-dossier). Date lue dans le nom des dossiers, sinon des fichiers.': 'One graph per file, titled “date — axis — specimen”, a new page for each axis (subfolder). Date read from the folder names, otherwise the file names.',
     '{} : {} fichier(s)': '{}: {} file(s)',
+    'Titre de la page': 'Page title',
+    'Une page par fichier (spécimen), titrée « date — axe — spécimen », avec un graphe par grandeur : Température, Tension, Courant (essai combiné) ou Tension, Courant (essai simple). Date lue dans le nom des dossiers, sinon des fichiers.': 'One page per file (specimen), titled “date — axis — specimen”, with one graph per quantity: Temperature, Voltage, Current (combined test) or Voltage, Current (simple test). Date read from the folder names, otherwise the file names.',
 }

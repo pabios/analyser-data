@@ -20,7 +20,7 @@ from matplotlib.figure import Figure
 from . import APP_NAME, __version__
 from .export import Key
 from .loader import TIME_COL
-from .plotting import PlotManager, format_hms
+from .plotting import PlotManager, format_hms, set_page_margins
 from .theme import C
 from .i18n import _
 
@@ -197,9 +197,7 @@ def _plot_figure(session, keys, view, title, settings=None) -> Figure:
         fig.axes[0].set_xlim(*view)
     # Mise en page automatique (comme à l'écran) : la légende reste hors des courbes (issue #6),
     # avec des marges de page A4 (en pouces)
-    engine = fig.get_layout_engine()
-    if hasattr(engine, "set") and "rect" in engine.get():
-        engine.set(rect=(0.02, 0.03, 0.96, 0.95))
+    set_page_margins(fig, (0.02, 0.03, 0.96, 0.95))
     # Mention du logiciel sur chaque image / page de graphique exportée (issue #5)
     fig.text(0.99, 0.01, "{} v{}".format(APP_NAME, __version__), fontsize=7, color=C["muted_fg"],
              ha="right", va="bottom")

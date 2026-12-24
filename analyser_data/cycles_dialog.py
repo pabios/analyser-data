@@ -22,7 +22,7 @@ from .export import Key
 from .help import HelpWindow
 from .i18n import _
 from .loader import TIME_COL
-from .plotting import format_hms
+from .plotting import format_hms, use_constrained_layout
 from .theme import C, card
 
 PREVIEW_POINTS = 4000
@@ -119,7 +119,7 @@ class CyclesDialog(tk.Toplevel):
         ttk.Label(right, textvariable=self.check, style="Card.TLabel", wraplength=640, justify=tk.LEFT).pack(
             anchor=tk.W)
         self.figure = Figure(figsize=(6.5, 4.6), dpi=100, facecolor=C["card"])
-        self.figure.set_layout_engine("constrained")
+        use_constrained_layout(self.figure)
         self.canvas = FigureCanvasTkAgg(self.figure, master=right)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 

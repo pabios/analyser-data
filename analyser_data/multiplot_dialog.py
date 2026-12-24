@@ -155,7 +155,7 @@ class MultiPlotDialog(tk.Toplevel):
     def _build_panels(self) -> None:
         for child in self.panels_frame.winfo_children():
             child.destroy()
-        self.panel_titles, self.panel_lists = [], []
+        self.panel_titles, self.panel_lists, self.page_titles = [], [], []
         # Voies proposées : celles admises par le type d'essai (simple : V et A seulement)
         self.shown = [k for k in self.keys if self.layout.allows(self.quantity.get(k, ""))]
         page_of = {i: p for p, indices in enumerate(self.layout.pages()) for i in indices}
@@ -164,6 +164,13 @@ class MultiPlotDialog(tk.Toplevel):
             where = _(" (page {})").format(page_of.get(i, 0) + 1) if several else ""
             outer, box = card(self.panels_frame, _("Graphe {}").format(i + 1) + where)
             outer.pack(fill=tk.X, pady=(0, 10))
+            page_var = None
+            if panel.page_title:  # annexe automatique : titre de la page (date — axe — spécimen)
+                ttk.Label(box, text=_("Titre de la page"), style="Card.TLabel").pack(anchor=tk.W)
+                page_var = tk.StringVar(value=panel.page_title)
+                ttk.Entry(box, textvariable=page_var).pack(fill=tk.X, pady=(2, 6))
+                page_var.trace_add("write", lambda *_a: self._changed())
+            self.page_titles.append(page_var)
             ttk.Label(box, text=_("Titre"), style="Card.TLabel").pack(anchor=tk.W)
             var = tk.StringVar(value=panel.title)
             ttk.Entry(box, textvariable=var).pack(fill=tk.X, pady=(2, 6))
@@ -190,6 +197,9 @@ class MultiPlotDialog(tk.Toplevel):
             self.panel_lists.append(listbox)
 
     def _read_panels(self) -> None:
+        for panel, page_var in zip(self.layout.panels, getattr(self, "page_titles", [])):
+            if page_var is not None:
+                panel.page_title = page_var.get().strip()
         for panel, var, listbox in zip(self.layout.panels, self.panel_titles, self.panel_lists):
             panel.title = var.get().strip()
             panel.keys = [self.shown[i] for i in listbox.curselection()]

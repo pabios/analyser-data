@@ -1,8 +1,9 @@
 """Annexe automatique depuis un dossier (retour client #22).
 
 Le client range ses fichiers d'essai dans un dossier, avec un sous-dossier par axe (« Axe X »,
-« Axe Y », « Axe Z »). L'annexe est créée automatiquement : un graphe par fichier (spécimen),
-titré « date — axe — spécimen », une nouvelle page pour chaque axe. La date est lue dans le nom
+« Axe Y », « Axe Z »). L'annexe est créée automatiquement : une page par fichier (spécimen),
+titrée « date — axe — spécimen », avec un graphe par grandeur : Température, Tension, Courant
+pour un essai combiné ; Tension, Courant pour un essai simple. La date est lue dans le nom
 des dossiers (sinon des fichiers, sinon dans la mesure elle-même) ; les noms des spécimens sont
 donnés par l'utilisateur, dans l'ordre des fichiers de chaque axe.
 """
@@ -14,8 +15,12 @@ from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
+from .channels import CURRENT, QUANTITY_NAMES, TEMPERATURE, VOLTAGE
 from .i18n import _
 from .multiplot import MultiLayout, Panel
+
+# Ordre des graphes d'une page : température, tension, courant (puis les autres grandeurs)
+_ORDER = [TEMPERATURE, VOLTAGE, CURRENT]
 
 FILE_SUFFIXES = (".csv", ".txt", ".dat", ".tsv", ".gbd", ".xlsx", ".xls")
 
@@ -111,23 +116,32 @@ def file_date(path: Path, measurement=None) -> Optional[date]:
 
 def build_layout(groups: Sequence[AxisGroup], measurements: Dict[Path, object], specimens: Sequence[str],
                  title: str = "", test_type: str = "combined", orientation: str = "landscape") -> MultiLayout:
-    """Annexe : un graphe par fichier lu (toutes ses voies admises par le type d'essai), titré
-    « date — axe — spécimen » ; chaque axe commence une nouvelle page. ``measurements`` : fichier
-    chargé de chaque chemin (les fichiers illisibles sont absents et sautés)."""
+    """Annexe : une page par fichier lu (spécimen), titrée « date — axe — spécimen », avec un
+    graphe par grandeur admise par le type d'essai (Température, Tension, Courant pour un essai
+    combiné ; Tension, Courant pour un essai simple). ``measurements`` : fichier chargé de chaque
+    chemin (les fichiers illisibles sont absents et sautés)."""
     layout = MultiLayout(panels=[], orientation=orientation, title=title, test_type=test_type)
+    most = 1
     for group in groups:
-        first = True
         for i, path in enumerate(group.files):
             m = measurements.get(path)
             if m is None:
                 continue
-            keys = [(m.name, ch.label) for ch in m.channels if layout.allows(ch.quantity)]
-            if not keys:
+            by_quantity: Dict[str, list] = {}
+            for ch in m.channels:
+                if layout.allows(ch.quantity):
+                    by_quantity.setdefault(ch.quantity, []).append((m.name, ch.label))
+            if not by_quantity:
                 continue
             specimen = specimens[i] if i < len(specimens) else path.stem
             day = group.date or file_date(path, m)
-            layout.panels.append(Panel(graph_title(day, group.name, specimen), keys, new_page=first))
-            first = False
+            quantities = sorted(by_quantity, key=lambda q: _ORDER.index(q) if q in _ORDER else len(_ORDER))
+            for j, quantity in enumerate(quantities):
+                name = _(QUANTITY_NAMES[quantity]) if quantity in QUANTITY_NAMES else quantity
+                layout.panels.append(Panel(name, by_quantity[quantity], new_page=j == 0,
+                                           page_title=graph_title(day, group.name, specimen) if j == 0 else ""))
+            most = max(most, len(quantities))
+    layout.per_page = min(most, 8)  # tous les graphes d'un spécimen sur sa page
     if not layout.panels:
         raise ValueError(_("Aucune voie à tracer pour ce type d'essai dans les fichiers du dossier."))
     return layout

@@ -32,8 +32,9 @@ class AnnexFolderDialog(tk.Toplevel):
                    command=self.create).pack(side=tk.RIGHT, padx=(0, 6))
 
         ttk.Label(body, text=_("Annexe automatique"), font=app.fonts.brand).pack(anchor=tk.W)
-        ttk.Label(body, text=_("Un graphe par fichier, titré « date — axe — spécimen », une nouvelle page pour "
-                               "chaque axe (sous-dossier). Date lue dans le nom des dossiers, sinon des fichiers."),
+        ttk.Label(body, text=_("Une page par fichier (spécimen), titrée « date — axe — spécimen », avec un graphe "
+                               "par grandeur : Température, Tension, Courant (essai combiné) ou Tension, Courant "
+                               "(essai simple). Date lue dans le nom des dossiers, sinon des fichiers."),
                   style="Muted.TLabel", wraplength=520, justify=tk.LEFT).pack(anchor=tk.W, pady=(0, 10))
 
         outer, box = card(body, _("Dossier : {}").format(self.folder.name))
