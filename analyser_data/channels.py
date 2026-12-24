@@ -66,7 +66,10 @@ _UNIT_ALIASES = {
 }
 
 _TEMP_RE = re.compile(r"temp|°c", re.IGNORECASE)
-_HUM_RE = re.compile(r"hum|feucht|(^|[^a-z])(hr|rh|rf)([^a-z]|$)", re.IGNORECASE)
+_HUM_RE = re.compile(r"hum|feucht|hygro|moist|(^|[^a-z])(hr|rh|rf)([^a-z]|$)", re.IGNORECASE)
+# Repère de sonde d'humidité d'une centrale d'enceinte (nanodac « M403-H110 » : H = hygrométrie,
+# T = température) : seul indice quand l'unité est un simple « % » (retour client #16)
+_HUM_PROBE_RE = re.compile(r"(^|[-_ /])H\d{2,}([^0-9]|$)")
 
 # Grandeurs physiques reconnues
 VOLTAGE = "tension"
@@ -211,6 +214,10 @@ def make_channel(
         # Voie d'une centrale : libellé « Channel N » (comme sur l'appareil) ; le nom du
         # signal et l'unité restent connus (rapport, axes) mais ne surchargent pas la légende.
         unit = unit or default_unit
+        # « % » d'une voie dont le nom de signal désigne l'humidité : humidité relative (%HR).
+        # Un « % » sans indice reste un pourcentage (ex. sortie de régulation de l'enceinte).
+        if unit in ("%", "") and alias and (_HUM_RE.search(alias) or _HUM_PROBE_RE.search(alias)):
+            unit = "%HR"
         if alias.lower() == raw.strip().lower():
             alias = ""
         label = "Channel {}".format(int(match.group(1)))

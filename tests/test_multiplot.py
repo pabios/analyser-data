@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from analyser_data.loader import load_measurement
-from analyser_data.multiplot import (A4_SIZES, MAX_PANELS, MIN_FONT, MultiLayout, Panel, default_layout, font_sizes,
+from analyser_data.multiplot import (A4_SIZES, MAX_PANELS, MAX_PER_PAGE, MIN_FONT, MultiLayout, Panel, default_layout, font_sizes,
                                      grid_shape, layout_figure, save_layout)
 from analyser_data.report import build_report
 from analyser_data.session import Session
@@ -40,7 +40,7 @@ def test_grid_follows_count_and_orientation():
     assert grid_shape(4, "landscape") == (2, 2)
     assert grid_shape(4, "portrait") == (4, 1)
     assert grid_shape(5, "portrait") == (3, 2)
-    assert grid_shape(MAX_PANELS, "landscape") == (4, 2)
+    assert grid_shape(MAX_PER_PAGE, "landscape") == (4, 2)
 
 
 def test_fonts_never_below_readable_size():
@@ -129,10 +129,10 @@ def test_zoomed_period_and_shared_time_axis(session):
 
 def test_save_layout_and_report_page(session, tmp_path):
     layout = default_layout(session, all_keys(session))
-    pdf = save_layout(session, layout, None, tmp_path / "page.pdf")
+    (pdf,) = save_layout(session, layout, None, tmp_path / "page.pdf")
     assert pdf.stat().st_size > 5000
-    assert any("Page multi-graphes A4" in text for _t, text in session.journal)
-    png = save_layout(session, layout, (1, 5), tmp_path / "page.png", dpi=60)
+    assert any("Annexe multi-graphes A4" in text for _t, text in session.journal)
+    (png,) = save_layout(session, layout, (1, 5), tmp_path / "page.png", dpi=60)
     assert png.read_bytes()[:4] == b"\x89PNG"
 
     without = build_report(session, all_keys(session), None, tmp_path / "r1.pdf")
@@ -191,6 +191,98 @@ def test_png_image_for_a_report(session, tmp_path):
     from PIL import Image
 
     layout = default_layout(session, all_keys(session))
-    png = save_layout(session, layout, None, tmp_path / "page.png")
+    (png,) = save_layout(session, layout, None, tmp_path / "page.png")
     with Image.open(png) as image:  # A4 paysage à 200 dpi : net une fois inséré dans un rapport
         assert image.size == (2338, 1654)
+
+
+# ---------------------------------------------------------------- issue #22 : annexe PDF multipage
+
+def pdf_pages(path):
+    data = path.read_bytes()
+    return data.count(b"/Type /Page\n") + data.count(b"/Type /Page ")
+
+
+@pytest.mark.parametrize("orientation, per_page, count, expected", [
+    ("landscape", 0, 7, 3),  # auto : 3 graphes par page en paysage
+    ("portrait", 0, 9, 3),  # auto : 4 par page en portrait
+    ("portrait", 2, 5, 3),
+    ("landscape", 8, 8, 1),
+])
+def test_annex_spreads_graphs_over_pages(session, tmp_path, orientation, per_page, count, expected):
+    keys = all_keys(session)
+    layout = MultiLayout([Panel("G{}".format(i + 1), [keys[i % len(keys)]]) for i in range(count)],
+                         orientation=orientation, per_page=per_page, title="Annexe B")
+    pages = layout.pages()
+    assert len(pages) == expected
+    assert sorted(i for page in pages for i in page) == list(range(count))  # aucun graphe perdu
+    (pdf,) = save_layout(session, layout, None, tmp_path / "annexe.pdf")
+    assert pdf_pages(pdf) == expected
+    from analyser_data.multiplot import layout_figures
+
+    for fig in layout_figures(session, layout):
+        assert fits_in_page(fig)
+    titles = [ax.get_title(loc="left") for fig in layout_figures(session, layout) for ax in fig.axes if
+              ax.get_title(loc="left")]
+    assert titles == ["G{}".format(i + 1) for i in range(count)]  # titres saisis, dans l'ordre
+
+
+def test_annex_images_one_per_page(session, tmp_path):
+    keys = all_keys(session)
+    layout = MultiLayout([Panel("G{}".format(i), [keys[0]]) for i in range(5)], orientation="landscape")
+    written = save_layout(session, layout, None, tmp_path / "annexe.png", dpi=40)
+    assert [p.name for p in written] == ["annexe.png", "annexe_page2.png"]
+
+
+def test_test_types_filter_quantities(session):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    keys = all_keys(session)
+    simple = default_layout(session, keys, "simple")
+    assert [p.title for p in simple.panels] == ["Tension", "Courant"]  # pas de température
+    combined = default_layout(session, keys, "combined")
+    assert [p.title for p in combined.panels] == ["Température", "Tension", "Courant"]
+    # Une voie °C laissée dans un graphe d'essai simple n'est pas tracée
+    layout = MultiLayout([Panel("A", [key_of(session, "T"), key_of(session, "U")])], test_type="simple")
+    plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+    plot.draw(session, layout)
+    assert [a.get_ylabel() for a in plot.axes_by_panel[0]] == ["Tension (V)"]
+
+
+def test_same_scale_on_every_page(session):
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    i1, i2 = key_of(session, "I1"), key_of(session, "I2")
+    layout = MultiLayout([Panel("A", [i1]), Panel("B", [i2])], per_page=1)
+    limits = []
+    for page in range(2):
+        plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+        plot.draw(session, layout, page=page)
+        limits.append(plot.axes_by_panel[0][0].get_ylim())
+    assert limits[0] == pytest.approx(limits[1])
+
+
+def test_same_nature_same_unit(session):
+    """Retour client #21 : des données de même nature sont exprimées dans la même unité."""
+    from matplotlib.figure import Figure
+    from analyser_data.multiplot import MultiPlot
+
+    i1, i2 = key_of(session, "I1"), key_of(session, "I2")
+    session.convert_unit(i2, "mA")  # I2 en mA, I1 en A
+    i2 = key_of(session, "I2")
+    layout = MultiLayout([Panel("A", [i1, i2]), Panel("B", [i1])])
+    plot = MultiPlot(Figure(figsize=A4_SIZES["landscape"]))
+    plot.draw(session, layout)
+    assert [a.get_ylabel() for a in plot.axes_by_panel[0]] == ["Courant (A)"]  # un seul axe
+    texts = [t.get_text() for t in plot.panel_axes[0].get_legend().get_texts()]
+    assert texts[1].endswith("(A)") and "mA" not in texts[1]
+    line = plot.axes_by_panel[0][0].get_lines()[1]
+    assert line.get_ydata()[0] == pytest.approx(1.2)  # 1200 mA affichés 1,2 A
+    assert plot.unit_notes and "mA -> A" in plot.unit_notes[0]
+    assert session.measurements[i2[0]].data[i2[1]].iloc[0] == pytest.approx(1200)  # données intactes
+
+    layout.same_units = False
+    plot.draw(session, layout)
+    assert len(plot.axes_by_panel[0]) == 2  # A et mA : deux axes

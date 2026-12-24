@@ -194,7 +194,7 @@ class AnalyserDataApp:
                        font=self.fonts.base)
         menu.add_command(label=_("Données nettoyées (CSV + journal)…"), command=self.export_csv)
         menu.add_command(label=_("Image du graphique (PNG, PDF, SVG)…"), command=self.export_image)
-        menu.add_command(label=_("Multi-graphes sur une page A4…"), command=self.open_multiplot)
+        menu.add_command(label=_("Multi-graphes A4 / Annexe PDF…"), command=self.open_multiplot)
         menu.add_separator()
         menu.add_command(label=_("Rapport PDF pour le client…"), command=self.export_report)
         self.export_button.configure(menu=menu)

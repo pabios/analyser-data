@@ -407,7 +407,14 @@ Menu « Exporter » :
   Y (limites et graduations) dans tous les graphes (case cochée par défaut). Polices
   réduites quand les graphes sont nombreux, jamais sous 7 points. Zoom commun à tous les
   graphes ; « Proposer d'après les voies cochées » fait un graphe par grandeur. Case « Ajouter
-  cette page au rapport PDF » : la page est reprise dans le rapport, après le graphique.
+  l'annexe au rapport PDF » : ses pages sont reprises dans le rapport, après le graphique.
+• Annexe PDF (même fenêtre) : autant de graphes que voulu (jusqu'à 60), répartis
+  automatiquement sur plusieurs pages A4 (« Graphes par page » : Auto = 3 en paysage, 4 en
+  portrait, ou 1 à 8) ; aucun graphe n'est supprimé ni coupé. Type d'essai : combiné (°C, V, A)
+  ou simple (V, A : les voies °C ne sont pas proposées). Le titre de l'annexe est repris en
+  tête de chaque page avec « page 2 / 3 ». « Générer l'annexe PDF » : un seul document ;
+  en image : une image par page. Données de même nature (mA et A) exprimées dans la même
+  unité sur toute l'annexe (données intactes, conversion indiquée en bas de page).
 • Rapport PDF pour le client : synthèse (fichiers sources, appareils, périodes, base de
   temps), statistiques par voie sur la période affichée (min, max, moyenne,
   écart-type, points modifiés), graphique et journal des traitements.
@@ -428,8 +435,15 @@ Astuce : zoomez sur la période utile avant d'exporter l'image ou le rapport."""
   identical. The same unit keeps the same Y scale (limits and ticks) in every graph (box ticked
   by default). Fonts get smaller with many graphs, never
   below 7 points. Zoom is shared by all graphs; “Suggest from checked channels” makes one
-  graph per quantity. “Add this page to the PDF report” box: the page is included in the
-  report, after the chart.
+  graph per quantity. “Add the appendix to the PDF report” box: its pages are included in
+  the report, after the chart.
+• PDF appendix (same window): as many graphs as needed (up to 60), spread automatically over
+  several A4 pages (“Graphs per page”: Auto = 3 landscape, 4 portrait, or 1 to 8); no graph is
+  dropped or cut. Test type: combined (°C, V, A) or simple (V, A: °C channels are not offered).
+  The appendix title is repeated at the top of each page with “page 2 / 3”. “Generate the PDF
+  appendix”: a single document; as images: one image per page. Data of the same kind (mA and
+  A) shown in the same unit across the appendix (data unchanged, conversion noted at the
+  bottom of the page).
 • PDF report for the customer: summary (source files, devices, periods, time base),
   per-channel statistics over the period shown (min, max, mean, standard deviation,
   modified points), chart and processing log.

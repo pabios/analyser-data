@@ -1,10 +1,15 @@
-"""Mise en page multi-graphes sur une page A4 (issue #21).
+"""Mise en page multi-graphes sur une page A4 (issue #21) et annexe PDF de plusieurs pages (issue #22).
 
 Plusieurs graphes titrés sur une même page (ex. Température, Tension, Courant) ; chacun contient
 les voies choisies, avec sa légende et un axe Y par unité (multi-axes). La grille est recalculée
 d'après le nombre de graphes et l'orientation (portrait ou paysage) : l'ensemble tient toujours
 sur une page A4, prête à exporter en PDF ou à imprimer telle quelle. Les polices sont réduites
 quand les graphes sont nombreux, sans descendre sous une taille lisible à l'impression.
+
+Annexe (issue #22) : autant de graphes que voulu, répartis automatiquement sur plusieurs pages A4
+(jamais de graphe supprimé ni rapetissé au point d'être illisible), type d'essai « combiné »
+(°C, V, A) ou « simple » (V, A), titre de l'annexe repris en tête de chaque page.
+Données de même nature (retour client #21) : exprimées dans la même unité (mA et A -> A).
 """
 from __future__ import annotations
 
@@ -14,13 +19,17 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import re
+from dataclasses import replace
+
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 from matplotlib.transforms import offset_copy
 
 from . import APP_NAME, __version__
-from .channels import QUANTITY_NAMES, normalize_unit
+from .channels import (CURRENT, HUMIDITY, QUANTITY_NAMES, TEMPERATURE, VOLTAGE, compatible_units,
+                       conversion_factor, normalize_unit)
 from .export import Key
 from .i18n import _
 from .plotting import (CurveStyle, PlotSeries, PlotSettings, TimeLocator, _Trace, _default_colors, _default_dash,
@@ -28,7 +37,11 @@ from .plotting import (CurveStyle, PlotSeries, PlotSettings, TimeLocator, _Trace
 
 A4_SIZES = {"landscape": (11.69, 8.27), "portrait": (8.27, 11.69)}  # pouces
 ORIENTATIONS = {"landscape": "Paysage", "portrait": "Portrait"}
-MAX_PANELS = 8
+MAX_PANELS = 60  # annexe : les graphes en trop pour une page passent sur les suivantes
+MAX_PER_PAGE = 8
+TEST_TYPES = {"free": "Libre (toutes les grandeurs)", "combined": "Essai combiné (°C, V, A)",
+              "simple": "Essai simple (V, A)"}
+_ALLOWED = {"combined": {TEMPERATURE, VOLTAGE, CURRENT}, "simple": {VOLTAGE, CURRENT}}
 MIN_FONT = 7.0  # taille minimale (points) des graduations et légendes, lisible imprimée
 RIGHT_AXIS_STEP = 52  # écart (points) entre deux axes Y supplémentaires à droite
 
@@ -48,6 +61,25 @@ class MultiLayout:
     title: str = ""
     in_report: bool = True  # ajoutée au rapport PDF
     same_scales: bool = True  # même échelle Y pour une même unité dans tous les graphes (retour client #21)
+    same_units: bool = True  # données de même nature dans la même unité (mA et A -> A), retour client #21
+    test_type: str = "free"  # TEST_TYPES (issue #22)
+    per_page: int = 0  # graphes par page ; 0 : automatique (3 en paysage, 4 en portrait)
+
+    def allows(self, quantity: str) -> bool:
+        """Grandeur admise par le type d'essai (combiné : °C, V, A ; simple : V, A)."""
+        allowed = _ALLOWED.get(self.test_type)
+        return allowed is None or quantity in allowed
+
+    def page_size(self) -> int:
+        if self.per_page:
+            return max(1, min(MAX_PER_PAGE, int(self.per_page)))
+        return 3 if self.orientation == "landscape" else 4
+
+    def pages(self) -> List[List[int]]:
+        """Indices des graphes de chaque page, dans l'ordre ; au moins une page."""
+        size = self.page_size()
+        indices = list(range(len(self.panels))) or [0]
+        return [indices[i:i + size] for i in range(0, len(indices), size)]
 
     def keys(self) -> List[Key]:
         out: List[Key] = []
@@ -94,18 +126,64 @@ def font_sizes(rows: int, cols: int) -> Dict[str, float]:
     return {"title": max(8.5, round(11 * scale, 1)), "label": size(9), "tick": size(8.5), "legend": size(8.5)}
 
 
-def default_layout(session, keys: Sequence[Key]) -> MultiLayout:
+def default_layout(session, keys: Sequence[Key], test_type: str = "free") -> MultiLayout:
     """Proposition de départ : un graphe par grandeur des voies cochées (Température, Tension…)."""
     groups: Dict[str, List[Key]] = {}
     for key in keys:
         ch = session.measurements[key[0]].channel(key[1])
+        if test_type in _ALLOWED and ch.quantity not in _ALLOWED[test_type]:
+            continue
         groups.setdefault(ch.quantity, []).append(key)
     panels = [Panel(_(QUANTITY_NAMES[q]) if q in QUANTITY_NAMES else "", list(ks)) for q, ks in groups.items()]
     if len(panels) > MAX_PANELS:  # trop de grandeurs : le reste dans le dernier graphe
         for extra in panels[MAX_PANELS:]:
             panels[MAX_PANELS - 1].keys += extra.keys
         del panels[MAX_PANELS:]
-    return MultiLayout(panels=panels or [Panel()])
+    order = {TEMPERATURE: 0, VOLTAGE: 1, CURRENT: 2}
+    if test_type in _ALLOWED:  # ordre habituel d'une annexe : Température, Tension, Courant
+        panels.sort(key=lambda p: order.get(session.measurements[p.keys[0][0]].channel(p.keys[0][1]).quantity, 9))
+    return MultiLayout(panels=panels or [Panel()], test_type=test_type)
+
+
+def _with_unit(label: str, old: str, new: str) -> str:
+    """« Channel 4 (mA) » -> « Channel 4 (A) » ; sans unité dans le nom : « I_s1 (A) »."""
+    if old and re.search(r"\(\s*{}\s*\)\s*$".format(re.escape(old)), label):
+        return re.sub(r"\(\s*{}\s*\)\s*$".format(re.escape(old)), "({})".format(new), label)
+    return "{} ({})".format(label, new)
+
+
+def common_units(series: Sequence[PlotSeries]) -> Dict[str, str]:
+    """Unité commune de chaque grandeur convertible (retour client #21) : la plus fréquente parmi
+    les voies (à égalité, celle de la première). {grandeur: unité}"""
+    counts: Dict[str, Dict[str, int]] = {}
+    for s in series:
+        unit = normalize_unit(s.unit or "")
+        if compatible_units(unit):
+            counts.setdefault(s.quantity, {}).setdefault(unit, 0)
+            counts[s.quantity][unit] += 1
+    return {q: max(units, key=lambda u: (units[u], -list(units).index(u))) for q, units in counts.items()
+            if len(units) > 1}
+
+
+def harmonize(series: Sequence[PlotSeries]) -> Tuple[List[PlotSeries], List[str]]:
+    """Voies de même nature exprimées dans la même unité (affichage seulement, données intactes).
+    Renvoie les courbes et la liste des conversions faites (« Channel 4 : mA -> A »)."""
+    targets = common_units(series)
+    out, notes = [], []
+    for s in series:
+        unit = normalize_unit(s.unit or "")
+        target = targets.get(s.quantity)
+        try:
+            factor = conversion_factor(unit, target) if target and target != unit else None
+        except ValueError:  # unités de familles différentes : laissées telles quelles
+            factor = None
+        if factor is None:
+            out.append(s)
+            continue
+        out.append(replace(s, y=np.asarray(s.y, dtype=float) * factor, unit=target,
+                           label=_with_unit(s.label, unit, target)))
+        notes.append("{} : {} -> {}".format(s.label, unit, target))
+    return out, notes
 
 
 def axis_groups(series: Sequence[PlotSeries]) -> List[List[PlotSeries]]:
@@ -114,6 +192,28 @@ def axis_groups(series: Sequence[PlotSeries]) -> List[List[PlotSeries]]:
     for s in series:
         groups.setdefault((s.quantity, normalize_unit(s.unit or "")), []).append(s)
     return list(groups.values())
+
+
+def _ranges(series, view, settings, time_offset_min: float) -> Dict[Tuple[str, str], Tuple[float, float]]:
+    """Min / max des valeurs de chaque unité sur la période affichée, toutes pages confondues."""
+    out: Dict[Tuple[str, str], Tuple[float, float]] = {}
+    for s in series:
+        y = np.asarray(s.y, dtype=float)
+        style = settings.curves.get(s.key)
+        if style is not None and style.absolute:
+            y = np.abs(y)
+        if view is not None:
+            x = np.asarray(s.x, dtype=float) + (time_offset_min if s.shiftable else 0.0)
+            y = y[(x >= view[0]) & (x <= view[1])]
+        y = y[np.isfinite(y)]
+        if not len(y):
+            continue
+        key = (s.quantity, normalize_unit(s.unit or ""))
+        low, high = float(y.min()), float(y.max())
+        if key in out:
+            low, high = min(low, out[key][0]), max(high, out[key][1])
+        out[key] = (low, high)
+    return out
 
 
 class MultiPlot:
@@ -127,8 +227,13 @@ class MultiPlot:
         self.panel_axes = []  # axe principal de chaque graphe
         self.axes_by_panel: List[list] = []  # tous les axes Y de chaque graphe
         self.shared_scales: Dict[Tuple[str, str], Tuple[float, float]] = {}  # échelle commune par unité
+        self.global_ranges: Dict[Tuple[str, str], Tuple[float, float]] = {}
+        self.unit_notes: List[str] = []
+        self.page = 0
+        self.page_count = 1
 
-    def draw(self, session, layout: MultiLayout, view=None, settings: Optional[PlotSettings] = None) -> None:
+    def draw(self, session, layout: MultiLayout, view=None, settings: Optional[PlotSettings] = None,
+             page: int = 0) -> None:
         from .theme import C
 
         fig = self.figure
@@ -143,15 +248,25 @@ class MultiPlot:
         self.time_offset_min = session.time_offset_min
         self.percent_axis = session.percent_axis
         settings = settings or PlotSettings()
-        panels = layout.panels or [Panel()]
+        pages = layout.pages()
+        self.page_count = len(pages)
+        self.page = max(0, min(page, len(pages) - 1))
+        panels = [layout.panels[i] for i in pages[self.page] if i < len(layout.panels)] or [Panel()]
         rows, cols = grid_shape(len(panels), layout.orientation)
         fonts = font_sizes(rows, cols)
         legend_rows = max(2, int(fig.get_figheight() * 72 / rows / (fonts["legend"] * 1.9)) - 1)
 
         # Couleurs calculées sur toutes les voies de la page : une voie garde sa couleur d'un graphe à l'autre
+        # Calculées sur toute l'annexe (toutes les pages) : couleurs, unités communes et échelles
+        # identiques d'une page à l'autre
         loaded = {(m.name, ch.label) for m in session.measurements.values() for ch in m.channels}
-        all_series = {s.key: s for s in session.series([k for k in layout.keys() if k in loaded])}
-        palette = _default_colors(list(all_series.values()))
+        series = [s for s in session.series([k for k in layout.keys() if k in loaded]) if layout.allows(s.quantity)]
+        palette = _default_colors(series)
+        self.unit_notes = []
+        if layout.same_units:
+            series, self.unit_notes = harmonize(series)
+        all_series = {s.key: s for s in series}
+        self.global_ranges = _ranges(all_series.values(), view, settings, self.time_offset_min)
 
         if layout.title:
             fig.suptitle(layout.title, fontsize=fonts["title"] + 2, fontweight="bold", color=C["fg"])
@@ -192,6 +307,15 @@ class MultiPlot:
             first.callbacks.connect("xlim_changed", lambda _ax: self.refresh())
         fig.text(0.995, 0.003, "{} v{}".format(APP_NAME, __version__), fontsize=6.5, color=C["muted_fg"],
                  ha="right", va="bottom")
+        footer = []
+        if self.page_count > 1:
+            footer.append(_("{} — page {} / {}").format(layout.title, self.page + 1, self.page_count)
+                          if layout.title else _("Page {} / {}").format(self.page + 1, self.page_count))
+        if self.unit_notes:
+            footer.append(_("Unités harmonisées : {}").format(", ".join(self.unit_notes)))
+        if footer:
+            fig.text(0.005, 0.003, "   ·   ".join(footer), fontsize=6.5, color=C["muted_fg"], ha="left",
+                     va="bottom", wrap=True)
         fig.canvas.draw_idle()
 
     def _draw_panel(self, ax, series, palette, settings, fonts, legend_rows) -> list:
@@ -279,11 +403,15 @@ class MultiPlot:
         self.shared_scales = {}
         for (quantity, unit), axes in groups.items():
             fixed = settings.y.get(quantity) if quantity in (TEMPERATURE, HUMIDITY) else None
-            lows = [a.dataLim.y0 for a in axes if np.isfinite(a.dataLim.y0)]
-            highs = [a.dataLim.y1 for a in axes if np.isfinite(a.dataLim.y1)]
-            if not lows or not highs:
-                continue
-            low, high = min(lows), max(highs)
+            known = getattr(self, "global_ranges", {}).get((quantity, unit))
+            if known is not None:  # toute l'annexe : même échelle sur toutes les pages
+                low, high = known
+            else:
+                lows = [a.dataLim.y0 for a in axes if np.isfinite(a.dataLim.y0)]
+                highs = [a.dataLim.y1 for a in axes if np.isfinite(a.dataLim.y1)]
+                if not lows or not highs:
+                    continue
+                low, high = min(lows), max(highs)
             if fixed is not None and fixed.min is not None:
                 low = fixed.min
             if fixed is not None and fixed.max is not None:
@@ -314,26 +442,46 @@ class MultiPlot:
         return tuple(self.panel_axes[0].get_xlim()) if self.panel_axes and self._traces else None
 
 
-def layout_figure(session, layout: MultiLayout, view=None, settings=None) -> Figure:
-    """Page A4 (orientation de la mise en page) avec tous les graphes."""
-    from .theme import C
-
+def layout_figure(session, layout: MultiLayout, view=None, settings=None, page: int = 0) -> Figure:
+    """Une page A4 (orientation de la mise en page) avec ses graphes."""
     fig = Figure(figsize=A4_SIZES.get(layout.orientation, A4_SIZES["landscape"]), facecolor="white")
     FigureCanvasAgg(fig)
-    MultiPlot(fig).draw(session, layout, view, settings)
+    MultiPlot(fig).draw(session, layout, view, settings, page=page)
     engine = fig.get_layout_engine()
     if hasattr(engine, "set") and "rect" in engine.get():
-        engine.set(rect=(0.02, 0.02, 0.96, 0.96))  # marges d'impression
+        engine.set(rect=(0.02, 0.025, 0.96, 0.955))  # marges d'impression
     return fig
 
 
-def save_layout(session, layout: MultiLayout, view, path, settings=None, dpi: int = 200) -> Path:
-    """Page multi-graphes enregistrée en PDF, PNG ou SVG (selon l'extension), au format A4."""
+def layout_figures(session, layout: MultiLayout, view=None, settings=None) -> List[Figure]:
+    """Toutes les pages de l'annexe."""
+    return [layout_figure(session, layout, view, settings, page=i) for i in range(len(layout.pages()))]
+
+
+def save_layout(session, layout: MultiLayout, view, path, settings=None, dpi: int = 200) -> List[Path]:
+    """Annexe enregistrée : PDF (toutes les pages dans un seul document), ou PNG / SVG (une image
+    par page : « nom.png », puis « nom_page2.png »…). Renvoie les fichiers écrits."""
+    from matplotlib.backends.backend_pdf import PdfPages
+
     path = Path(path)
-    fig = layout_figure(session, layout, view, settings)
-    fig.savefig(path, dpi=dpi, facecolor="white")
-    session.log(_("Page multi-graphes A4 ({}, {} graphe(s)) exportée : {}{}").format(
-        _(ORIENTATIONS.get(layout.orientation, "Paysage")).lower(), len(layout.panels), path.name,
+    figures = layout_figures(session, layout, view, settings)
+    written: List[Path] = []
+    if path.suffix.lower() == ".pdf":
+        with PdfPages(path) as pdf:
+            for fig in figures:
+                pdf.savefig(fig, facecolor="white")
+            info = pdf.infodict()
+            info["Title"] = layout.title or _("Annexe")
+            info["Creator"] = "{} v{}".format(APP_NAME, __version__)
+        written.append(path)
+    else:
+        for i, fig in enumerate(figures):
+            target = path if i == 0 else path.with_name("{}_page{}{}".format(path.stem, i + 1, path.suffix))
+            fig.savefig(target, dpi=dpi, facecolor="white")
+            written.append(target)
+    session.log(_("Annexe multi-graphes A4 ({}, {} graphe(s), {} page(s)) exportée : {}{}").format(
+        _(ORIENTATIONS.get(layout.orientation, "Paysage")).lower(), len(layout.panels), len(figures),
+        ", ".join(p.name for p in written),
         _(" ; période {} → {}").format(format_hms(view[0]), format_hms(view[1]))
         if view is not None and not session.percent_axis else ""))
-    return path
+    return written

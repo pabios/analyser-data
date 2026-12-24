@@ -51,11 +51,12 @@ def build_report(session, keys: Sequence[Key], view: Optional[Tuple[float, float
             progress(_("Rapport — graphique…"), 0.4)
         pdf.savefig(_plot_figure(session, keys, view, title, settings))
         if layout is not None and not layout.is_empty():  # issue #21 : page multi-graphes A4
-            from .multiplot import layout_figure
+            from .multiplot import layout_figures
 
             if progress:
                 progress(_("Rapport — page multi-graphes A4…"), 0.6)
-            pdf.savefig(layout_figure(session, layout, view, settings))
+            for page in layout_figures(session, layout, view, settings):  # annexe : toutes ses pages
+                pdf.savefig(page)
         if progress:
             progress(_("Rapport — journal des traitements…"), 0.8)
         for page in _journal_pages(session, title):

@@ -101,6 +101,10 @@ python main.py
      dans tous les graphes (limites °C / %HR fixées dans les réglages des axes reprises). Polices
      jamais sous 7 pt.
      La page peut être ajoutée au rapport PDF ;
+   - **Annexe PDF** (même fenêtre) : jusqu'à 60 graphes répartis automatiquement sur plusieurs
+     pages A4 (graphes par page : auto ou 1 à 8), type d'essai **combiné** (°C, V, A) ou
+     **simple** (V, A), titre de l'annexe en tête de chaque page, un seul PDF (ou une image par
+     page). Les données de même nature sont mises dans la même unité (mA et A -> A) ;
    - **Rapport PDF pour le client** : fichiers sources, statistiques par voie, graphique,
      journal des traitements.
 

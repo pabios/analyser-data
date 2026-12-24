@@ -732,7 +732,7 @@ def main():
     lst = multi.panel_lists[0]
     lst.selection_clear(0, "end")
     for label in ("Channel 3", "Channel 4", "Channel 2"):  # V, A, °C : trois axes Y
-        lst.selection_set(next(i for i, t in enumerate(multi.key_texts) if t.startswith(label + " ")))
+        lst.selection_set(next(i for i, k in enumerate(multi.shown) if multi.key_texts[k].startswith(label + " ")))
     multi.redraw(reset_view=True)
     pump(root)
     assert len(multi.plot.axes_by_panel[0]) == 3, multi.plot.axes_by_panel
@@ -753,14 +753,35 @@ def main():
     current = [a for axes in multi.plot.axes_by_panel for a in axes if a.get_ylabel() == "Courant (A)"]
     assert len(current) == 2 and len({a.get_ylim() for a in current}) == 1, [a.get_ylim() for a in current]
     mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "multigraphes.png")
-    multi.export()
+    multi.export(".png")
     wait_idle(root, gui)
     assert (OUT / "multigraphes.png").read_bytes()[:4] == b"\x89PNG"
     mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "multigraphes.pdf")
-    multi.export()
+    multi.export(".pdf")
     wait_idle(root, gui)
     assert (OUT / "multigraphes.pdf").stat().st_size > 10000
-    assert any("Page multi-graphes A4" in text for _t, text in gui.session.journal)
+    assert any("Annexe multi-graphes A4" in text for _t, text in gui.session.journal)
+    # Issue #22 : annexe de 7 graphes en portrait (4 par page) -> 2 pages, essai simple (V, A)
+    multi.type_var.set("Essai simple (V, A)")
+    multi._on_type()
+    multi.count_var.set("7")
+    multi._on_count()
+    for i, lst in enumerate(multi.panel_lists):
+        multi.panel_titles[i].set("Graphe annexe {}".format(i + 1))
+        lst.selection_set(i % lst.size())
+    multi.redraw(reset_view=True)
+    pump(root)
+    assert all(multi.quantity[k] in ("tension", "courant") for k in multi.shown), multi.shown
+    assert multi.lbl_page.cget("text") == "Page 1 / 2", multi.lbl_page.cget("text")
+    multi.go_page(1)
+    pump(root)
+    assert multi.plot.page == 1 and len(multi.plot.panel_axes) == 3
+    shot_window(multi, "51_annexe_page2.png")
+    mp_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "annexe.pdf")
+    multi.export(".pdf")
+    wait_idle(root, gui)
+    data = (OUT / "annexe.pdf").read_bytes()
+    assert data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") == 2
     app_module.filedialog.asksaveasfilename = lambda **k: str(OUT / "rapport_multi.pdf")
     gui.export_report()
     wait_idle(root, gui)
@@ -768,7 +789,7 @@ def main():
         (OUT / "rapport_multi.pdf").read_bytes().count(b"/Type /Page ")
     multi.close()
     pump(root)
-    assert gui.multiplot_dialog is None and gui.multi_layout.panels[0].title == "Suivi Électrique & Thermique"
+    assert gui.multiplot_dialog is None and gui.multi_layout.panels[0].title == "Graphe annexe 1"
     print("multi-graphes A4 : OK", pages)
 
     help_window = app_module.HelpWindow.open(root, "Nettoyage")
